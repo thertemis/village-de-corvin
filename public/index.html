@@ -43,7 +43,8 @@
 </div>
 <dialog id="creation" aria-labelledby="cr-t"><form id="f-creation" method="dialog">
   <h2 id="cr-t">Fonder un nouveau village</h2>
-  <label for="cr-nb">Habitants <input id="cr-nb" type="number" min="2" max="8" value="4"></label>
+  <label for="cr-nb">Habitants <input id="cr-nb" type="number" min="2" max="6" value="4"></label>
+  <label for="cr-voy">Voyageurs de passage <select id="cr-voy"><option value="0">Seulement si Corvin les invite</option><option value="0.35" selected>De temps en temps</option><option value="0.7">Souvent</option></select></label>
   <label for="cr-pas">Un habitant peut changer d'activité toutes les <select id="cr-pas"><option value="15">15 minutes de village</option><option value="30" selected>30 minutes de village</option><option value="60">heures de village</option></select></label>
   <label for="cr-rythme">Une heure de village dure <span><input id="cr-rythme" type="number" min="1" max="60" value="10"> minutes réelles</span></label>
   <p id="cr-bilan" class="aide" role="status"></p>
@@ -82,7 +83,7 @@
     <div id="p-habitants" role="tabpanel" aria-labelledby="t-habitants"><div id="choix"></div><div id="fiche" class="fil"></div></div>
     <div id="p-corvin" role="tabpanel" aria-labelledby="t-corvin">
       <div id="corvin-tete"></div><details id="pari"><summary>Le pari du jour</summary><div id="paris"></div><form id="f-pari"><label for="x-pari" id="l-pari"></label><input id="x-pari" maxlength="200" placeholder="Un fait que l'on pourra vérifier le soir"><button class="fort">Parier</button></form></details><ol id="chat" aria-live="polite"></ol>
-      <form id="parler"><label for="mot">Votre message à Maître Corvin</label><textarea id="mot" rows="2" maxlength="1000" placeholder="Suggérez, contestez, tempérez…"></textarea><button class="fort" id="envoyer">Envoyer</button></form>
+      <form id="parler"><label for="mot">Votre message à Maître Corvin</label><textarea id="mot" rows="2" maxlength="1000" placeholder="Suggérez, contestez, tempérez…"></textarea><button class="fort" id="envoyer">Envoyer</button><button type="button" id="voyageur">Inviter un voyageur</button></form>
     </div>
     <div id="p-chroniques" role="tabpanel" aria-labelledby="t-chroniques"><div id="echelles"><button data-e="h">Heures</button><button data-e="j">Journées</button><button data-e="s">Semaines</button></div><div class="fil"><ol id="chro"></ol></div></div>
     <div id="p-gazette" role="tabpanel" aria-labelledby="t-gazette"><div class="fil page" id="gazette"></div></div>

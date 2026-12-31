@@ -120,7 +120,7 @@ function proposerLoi(a, l) {
 }
 async function voter(v) {
   const q = S.vote; S.vote = null;
-  const voix = (await Promise.all(S.agents.map(async a => {
+  const voix = (await Promise.all(residents().map(async a => {
     if (a.nom === q.par) return { a: a.nom, pour: true, x: "C'est ma proposition." };
     const r = await demander(`Tu es un habitant d'un petit village de fiction, au moment de voter à main levée.
 
@@ -145,15 +145,53 @@ function enfreindre(a, n) {
 
 // ---------- Village de Thésée : un habitant part, un inconnu s'installe ----------
 function departArrivee() {
-  const j = jour(minutes()); if (j - S.arrivee < 6 || Math.random() > .4 || S.agents.some(a => a.maladie)) return;
+  const j = jour(minutes()); if (j - S.arrivee < 6 || Math.random() > .4 || voyageurs().length || S.agents.some(a => a.maladie)) return;
   const a = S.agents.slice().sort((x, y) => x.depuis - y.depuis || Math.random() - .5)[0], t = Math.round(minutes()), pris = new Set([...S.anciens, ...S.agents].map(q => q.nom)); S.arrivee = j;
-  let b = null; for (let k = 0; k < 40 && !b; k++) b = nouveauVillage({ nb: 8 }).agents.find(q => !pris.has(q.nom) && !S.agents.some(o => o !== a && o.poste === q.poste)); if (!b) return;
+  let b = null; for (let k = 0; k < 40 && !b; k++) b = nouveauVillage({ nb: 6 }).agents.find(q => !pris.has(q.nom) && !S.agents.some(o => o !== a && o.poste === q.poste)); if (!b) return;
   S.anciens.push({ id: a.id, nom: a.nom, metier: a.metier, depuis: a.depuis, t, tenue: a.tenue, skin: a.skin, look: a.look, durables: a.durables });
   noter("evenement", `${a.nom} part en voyage, sans dire quand reviendra ce temps-là. Son logis se vide.`, { h: `${a.nom} quitte le village`, a: [a.id], pub: 1 });
   const adieu = a.nom; Object.assign(b, { id: a.id, lieu: chez(a), depuis: j, rel: Object.fromEntries(S.agents.filter(o => o !== a).map(o => [o.id, alea(-10, 10)])), interet: melange(INTERETS.filter(x => !S.agents.some(o => o.interet === x)))[0] || b.interet, skin: null, plan: [], decide: 0, chemin: [], place: null });
   b.skin = skinDepart(b); const l = LIEUX[b.lieu]; b.x = l.x; b.y = RUES[l.r]; S.agents[a.id] = b;
   for (const o of S.agents) if (o !== b) { o.rel[b.id] = alea(-10, 10); delete o.fils[b.id]; retenir(o, `${adieu} a quitté le village. ${b.nom}, ${b.metier}, s'installe à sa place.`); o.messages = o.messages.filter(q => q.de !== adieu); }
   noter("evenement", `${b.nom}, ${b.metier}, pose ses valises. Personne ne sait rien ${b.g ? "de lui" : "d'elle"}.`, { h: `${b.nom} s'installe`, a: [b.id], pub: 1 }); annonce(`${b.nom} s'installe`, `${adieu} est parti${a.g ? "" : "e"} en voyage.`); poserCle(); dispatchEvent(new CustomEvent("habitants"));
+}
+
+// ---------- Voyageurs : une ou deux personnes de passage, qui repartent ensemble au matin ----------
+const PLACES = 2, placesLibres = () => Math.min(PLACES - voyageurs().length, 8 - S.agents.length);
+function accueillir(d = {}, or = "r") {
+  if (placesLibres() < 1) return null; const j = jour(minutes()), pris = new Set([...S.agents, ...S.anciens, ...S.carnet].map(q => q.nom)), nomme = court(d.nom, 24).replace(/[^\p{L}' -]/gu, "").trim();
+  const connu = d.revient || (nomme && S.carnet.find(q => q.nom.toLowerCase() === nomme.toLowerCase())), id = S.agents.length, g = connu ? connu.g : /^h/i.test(d.genre) ? 1 : /^f/i.test(d.genre) ? 0 : alea(0, 1);
+  if (nomme && !connu && S.agents.some(q => q.nom.toLowerCase() === nomme.toLowerCase())) return null;
+  const fin = voyageurs()[0]?.voyage.fin || j + Math.round(borne(nombre(d.jours, alea(1, 2)), 1, 3)), hote = pioche(residents().filter(o => !voyageurs().some(q => q.voyage.hote === o.id))); let b;
+  if (connu) { S.carnet = S.carnet.filter(q => q !== connu); b = connu; b.voyage = { ...b.voyage, j, fin, hote: hote.id, fois: (b.voyage.fois || 1) + 1 }; }
+  else {
+    const m = pioche(VOYAGEURS.filter(q => !S.carnet.some(z => z.metier === q.metier[z.g])).concat(VOYAGEURS[0])), libre = NOMS_ROUTE[g].filter(n => !pris.has(n));
+    b = nouveauVillage({ nb: 2 }).agents.find(q => q.g === g); Object.assign(b, { nom: nomme || pioche(libre.length ? libre : NOMS_ROUTE[g].filter(n => !S.agents.some(q => q.nom === n))), metier: court(d.metier, 40) || m.metier[g], poste: "place" }); if (nombre(d.age)) b.age = Math.round(borne(nombre(d.age), 18, 90));
+    for (const k in d.traits || {}) if (TRAITS[k]) b.traits[k] = Math.round(borne(nombre(d.traits[k], 50)));
+    b.voyage = { j, fin, hote: hote.id, fois: 1, de: court(d.origine, 80) || m.de, but: court(d.but, 140) || m.but, idee: court([d.caractere, d.opinions].map(x => court(x, 200)).filter(Boolean).join(" ; "), 400) || m.idee }; b.interet = b.voyage.idee;
+  }
+  const l = LIEUX.place; Object.assign(b, { id, depuis: j, lieu: "place", x: 40, y: RUES[l.r], chemin: [], place: null, acte: "flaner", decide: 0, plan: [], planJ: 0, etape: -1, imprevu: "", messages: [], reflechit: false, maladie: null, rel: {}, fils: {} }); if (!ACTES[b.acte]) b.acte = "repos"; if (!connu) b.skin = skinDepart(b);
+  for (const k of ["faim", "stress"]) b.b[k] = Math.min(b.b[k], 45); for (const k of ["sante", "sommeil"]) b.b[k] = Math.max(b.b[k], 75);
+  for (const o of residents()) { const q = connu?.liens?.[o.nom]; b.rel[o.id] = q?.d ?? alea(-10, 15); o.rel[id] = q?.o ?? alea(-10, 15); if (q?.fd) b.fils[o.id] = q.fd; if (q?.fo) o.fils[id] = q.fo; else delete o.fils[id]; }
+  for (const o of voyageurs()) { b.rel[o.id] = alea(-5, 15); o.rel[id] = alea(-5, 15); }
+  delete b.liens; S.agents.push(b); S.passage = j; trajet(b, "place"); b.decide = 0; const e = b.g ? "" : "e", x = `${b.nom}, ${b.metier}, arrive ${b.voyage.de}${connu ? ` pour la ${b.voyage.fois}e fois` : ""}, pour ${b.voyage.but}. ${hote.nom} l'héberge jusqu'au matin du jour ${b.voyage.fin}.`;
+  for (const o of residents()) { retenir(o, x); if (o === hote) o.imprevu ||= `${b.nom}, de passage au village, loge chez toi`; } retenir(b, connu ? `Je suis revenu${e} au village.` : `J'arrive au village pour la première fois, pour ${b.voyage.but}.`);
+  noter("evenement", x, { h: connu ? `${b.nom} revient` : `${b.nom}, de passage`, a: [id], pub: 1, or }); annonce(connu ? `${b.nom} revient` : `${b.nom}, de passage`, x); poserCle(); dispatchEvent(new CustomEvent("habitants")); return b;
+}
+function repartir() {
+  const j = jour(minutes()), l = voyageurs(); if (!l.length || l[0].voyage.fin > j) return; const t = Math.round(minutes()), n0 = residents().length;
+  for (const b of l) {
+    const liens = Object.fromEntries(residents().map(o => [o.nom, { d: b.rel[o.id], o: o.rel[b.id], fd: b.fils[o.id], fo: o.fils[b.id] }])), ami = residents().sort((x, y) => b.rel[y.id] - b.rel[x.id])[0];
+    noter("evenement", `${b.nom} reprend la route${b.rel[ami.id] > 30 ? `, le cœur un peu lourd de quitter ${ami.nom}` : ""}.`, { h: `${b.nom} repart`, a: [b.id], pub: 1 });
+    S.anciens.push({ id: b.id, nom: b.nom, g: b.g, metier: b.metier, depuis: b.depuis, t, tenue: b.tenue, skin: b.skin, look: b.look, durables: b.durables, voyage: b.voyage });
+    S.carnet.push({ ...b, liens, archive: b.archive.slice(-80), main: null }); if (S.carnet.length > 6) S.carnet.shift();
+    for (const o of residents()) { retenir(o, `${b.nom} est reparti${b.g ? "" : "e"}.`); delete o.rel[b.id]; delete o.fils[b.id]; }
+  }
+  S.agents.length = n0; S.chantiers = S.chantiers.filter(q => q.a < n0); S.passage = j; poserCle(); dispatchEvent(new CustomEvent("habitants"));
+}
+function passages() {
+  repartir(); const j = jour(minutes()); if (j < 2 || voyageurs().length || j - S.passage < 2 || Pont.budget?.eco || Math.random() > S.voyages) return;
+  accueillir(S.carnet.length && Math.random() < .35 ? { revient: pioche(S.carnet) } : {}); if (Math.random() < .25) accueillir();
 }
 
 // ---------- Ce qui se fait pendant que les autres parlent ----------
@@ -172,5 +210,5 @@ async function matinee(v) {
   releverStats(j - 1); if (S.mj.dort !== j) S.mj.dort = j > 1 && !S.mj.promesse && Math.random() < .2 ? j : 0;
   if (S.mj.dort === j) noter("evenement", "Maître Corvin a la tête sous l'aile. Aujourd'hui, le village se débrouille seul.", { h: "Corvin dort", pub: 1, or: "c" });
   for (const o of S.ville.objets) o.usure = Math.min(100, (o.usure || 0) + 3);
-  departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
+  passages(); departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
 }

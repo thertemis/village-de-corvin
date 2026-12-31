@@ -130,7 +130,7 @@ const V3 = (() => {
   const cleSkin = a => JSON.stringify([a.skin, a.look.peau]);
   const liberer = o => o.traverse(m => m.geometry?.dispose());
   function vetir(a, sansPortrait) {
-    const v = gens[a.id]; a = { id: a.id, skin: a.skin, look: S.agents[a.id].look }; const cle = cleSkin(a); if (!sansPortrait && v.im !== cle) { v.im = cle; portraits(a); } if (v.cle === cle) return false; v.cle = cle;
+    const v = gens[a.id]; a = { id: a.id, skin: a.skin, look: (Temps.actif ? personne(a.id, Temps.t) : S.agents[a.id] || personne(a.id)).look }; const cle = cleSkin(a); if (!sansPortrait && v.im !== cle) { v.im = cle; portraits(a); } if (v.cle === cle) return false; v.cle = cle;
     if (v.corps) { v.groupe.remove(v.corps); liberer(v.corps); }
     v.corps = habit(a); v.groupe.add(v.corps); return true;
   }
@@ -227,7 +227,7 @@ const V3 = (() => {
   function entrer(id) { if (!aInterieur(id) || dedans === id) return; for (const k in salles) salles[k].g.visible = false; const venu = dedans; dedans = id; salle(id).g.visible = true; if (!venu) avantEntree = { ...oeil }; oeil.a = oeil.ca = 0; oeil.ce = .42; oeil.e = .75; oeil.cd = cam.aspect < 1.1 ? 27 : 18.5; oeil.d = oeil.cd * 1.25; oeil.x = oeil.cx = 0; oeil.y = oeil.cy = 1.6; oeil.z = oeil.cz = -.4; surVue(); }
   function sortir() { if (!dedans) return; for (const k in salles) salles[k].g.visible = false; const l = LIEUX[dedans]; dedans = null; if (avantEntree) Object.assign(oeil, avantEntree); oeil.cx = X(l.x); oeil.cz = Z(RUES[l.r]) - 2; oeil.x = oeil.cx; oeil.z = oeil.cz; oeil.cy = 1.5; oeil.cd = borne(oeil.cd, 22, 60); limites(); surVue(); }
   let avantEntree = null, surVue = () => {};
-  function placeDans(a, m) { const p = salle(a.lieu).p, tous = m.agents.filter(b => b.lieu === a.lieu && !route(b, m)), pris = new Set(); let moi = 0; for (const b of tous) { const chez = a.lieu === "maison" + b.id % 4; let q = /^maison/.test(a.lieu) && !chez ? undefined : p.actes[b.acte]; if (b.acte === "dormir" && pris.has(q)) q = p.divan; if (q == null || pris.has(q)) q = p.autres.find(i => !pris.has(i)) ?? p.s.findIndex((_, i) => !pris.has(i)); pris.add(q); if (b.id === a.id) moi = q; } return p.s[Math.max(0, moi)]; }
+  function placeDans(a, m) { const p = salle(a.lieu).p, tous = m.agents.filter(b => b.lieu === a.lieu && !route(b, m)), pris = new Set(); let moi = 0; for (const b of tous) { const chez = a.lieu === chez(personne(b.id, m.t) || b); let q = /^maison/.test(a.lieu) && !chez ? undefined : p.actes[b.acte]; if (b.acte === "dormir" && pris.has(q)) q = p.divan; if (q == null || pris.has(q)) q = p.autres.find(i => !pris.has(i)) ?? p.s.findIndex((_, i) => !pris.has(i)); pris.add(q); if (b.id === a.id) moi = q; } return p.s[Math.max(0, moi)]; }
   const route = (a, m) => m.direct ? !arrive(a) : a.va;
 
   // ---- Effets de mise en scène ----
@@ -244,7 +244,7 @@ const V3 = (() => {
   let av = 0, temps = 0;
   const gete = new T.Vector3();
   function viser(m) {                                             // plan de Corvin ou habitant suivi
-    let lieu = null, x = null, z = null, y = 1.5; const c = plan ? plan.cible : suivi;
+    let lieu = null, x = null, z = null, y = 1.5; let c = plan ? plan.cible : suivi; if (typeof c === "number" && !m.agents[c]) { if (plan) c = "village"; else c = suivi = null; }
     if (typeof c === "number") { const a = m.agents[c]; lieu = !route(a, m) && aInterieur(a.lieu) ? a.lieu : null; }
     else if (plan && plan.dedans && aInterieur(c)) lieu = c;
     if (plan?.cadrage === "large" && !plan.dedans) lieu = null;
@@ -266,9 +266,9 @@ const V3 = (() => {
     const h = m.t / 60 % 24; ambianceA(h, m.meteo, e); clavier(dt); viser(m);
     const k = calme ? 1 : 1 - Math.exp(-dt * 7); for (const q of ["a", "e", "d", "x", "y", "z"]) oeil[q] += (oeil["c" + q] - oeil[q]) * k;
     cam.position.set(oeil.x + Math.sin(oeil.a) * Math.cos(oeil.e) * oeil.d, Math.max(.4, oeil.y + Math.sin(oeil.e) * oeil.d), oeil.z + Math.cos(oeil.a) * Math.cos(oeil.e) * oeil.d); cam.lookAt(oeil.x, oeil.y, oeil.z);
-    const parle = V3.parlent();
+    const parle = V3.parlent(); gens.forEach((v, i) => { if (!m.agents[i]) { v.groupe.visible = false; v.porte = 0; } });
     for (const a of m.agents) {
-      const v = gens[a.id]; vetir(a, true); if (v.main !== (S.agents[a.id].main?.id || null)) tenir(v, S.agents[a.id].main);
+      const v = gens[a.id]; vetir(a, true); if (v.main !== (S.agents[a.id]?.main?.id || null)) tenir(v, S.agents[a.id]?.main);
       const g = v.groupe, u = v.corps.userData, va = route(a, m) && (!m.direct || V3.actif()), rentre = !route(a, m) && aInterieur(a.lieu), ici = rentre && dedans === a.lieu, sc = ici ? sceneI : scene; if (g.parent !== sc) sc.add(g);
       let ax = X(a.x), az = Z(a.y), but = 0, pose = "debout", s1 = 1.2;
       v.porte = borne((v.porte || 0) + (rentre ? dt : -dt) * (calme ? 99 : 1.6), 0, 1);

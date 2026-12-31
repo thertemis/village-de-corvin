@@ -42,7 +42,7 @@ const quand = () => `jour ${jour(minutes())}, ${horloge(minutes())}${nuit() ? " 
 const villeTexte = () => S.ville.objets.map(o => `${o.nom} (${ouEst(o)}${o.x ? " : " + o.x : ""})`).join(" ; ") || "rien de particulier";
 const nouvelles = (a, n) => S.journal.filter(e => (e.k === "evenement" || e.k === "regle") && e.tr >= S.tour - n && connait(a, e)).slice(-6).map(e => `- ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "- rien de notable";
 const saitDe = (a, n = 6) => a.sait.slice(-n).map(q => `[${q.r}] ${q.x} (${q.de ? `tenu de ${q.de}` : q.lu ? `lu dans ${q.lu}` : "vu de ses yeux"})`).join("\n") || "rien de particulier";
-const fiche = a => `${a.nom}, ${a.age} ans, ${a.g ? "homme" : "femme"}, ${a.metier}.${a.depuis > 1 ? ` Installé${a.g ? "" : "e"} au village depuis le jour ${a.depuis}.` : ""} Rêve : ${a.reve}. Manie : ${a.manie}. Au fond, ${a.interet}.
+const fiche = a => `${a.nom}, ${a.age} ans, ${a.g ? "homme" : "femme"}, ${a.metier}.${a.voyage ? ` DE PASSAGE au village jusqu'au matin du jour ${a.voyage.fin}, logé${a.g ? "" : "e"} chez ${S.agents[a.voyage.hote]?.nom}. Vient ${a.voyage.de}, pour ${a.voyage.but}. Ses idées : ${a.voyage.idee}. Ne vote pas et ne propose pas de loi.` : a.depuis > 1 ? ` Installé${a.g ? "" : "e"} au village depuis le jour ${a.depuis}.` : ""} Rêve : ${a.reve}. Manie : ${a.manie}.${a.voyage ? "" : ` Au fond, ${a.interet}.`}
 Caractère : ${traitsDe(a)}.
 Humeur : ${a.emotion}. État : ${etatDe(a)}.${a.maladie ? ` Malade : ${a.maladie.nom} (gravité ${a.maladie.g}/3).` : ""}
 Bourse : ${Math.round(a.argent)} pièces. Objets : ${a.objets.join(", ") || "aucun"}. Porte : ${a.tenue} (${descTenue(a.skin)}).
@@ -71,7 +71,7 @@ function promptMatin(a, op, art) {
 TOI
 ${fiche(a)}
 
-${premier ? "Tu viens d'emménager : aucun rêve encore." : `CE QUE TU AS VÉCU DEPUIS HIER
+${premier ? a.voyage ? `Tu arrives aujourd'hui sur la place${a.voyage.fois > 1 ? ", et tu connais déjà l'endroit" : ", et tu ne connais personne"}. Ton programme commence tout de suite : tu es là pour rencontrer des gens et faire ce que tu es venu${a.g ? "" : "e"} faire.` : "Tu viens d'emménager : aucun rêve encore." : `CE QUE TU AS VÉCU DEPUIS HIER
 ${hier.map(s => `- ${s.x}`).join("\n") || "- rien"}`}
 CE QUE TU SAIS OU CROIS SAVOIR
 ${saitDe(a, 8)}
@@ -135,7 +135,7 @@ function initiatives(a, r) {
   const but = r.message && S.agents.find(o => o !== a && o.nom === r.message.a), mot = but && court(r.message.texte, 200);
   if (mot) { but.messages.push({ de: a.nom, x: mot }); if (but.messages.length > 4) but.messages.shift(); but.imprevu ||= `un message de ${a.nom}`; noter("discussion", mot, { a: [a.id, but.id], h: `Message ${de(a.nom)} à ${but.nom}` }); retenir(a, `J'ai écrit à ${but.nom} : « ${mot} »`); retenir(but, `Message ${de(a.nom)} : « ${mot} »`); }
   for (const q of (Array.isArray(r.mots) ? r.mots : []).slice(0, 2)) forger(a, q);
-  if (r.creation) creer(a, r.creation); if (r.loi) proposerLoi(a, r.loi);
+  if (r.creation) creer(a, r.creation); if (r.loi && !a.voyage) proposerLoi(a, r.loi);
   evoluer(a, r.evolution); changerTenue(a, r.tenue);
 }
 function humeur(a, r) {
@@ -169,7 +169,7 @@ async function decider(a) {
   // Un besoin criant, un message ou un événement interrompt le programme ; sinon il se déroule sans appel.
   const pire = a.b.faim > 88 && !["manger", "cuisiner"].includes(a.acte) ? "tu meurs de faim" : a.b.sommeil < 8 && a.acte !== "dormir" ? "tu tombes de sommeil" : a.b.sante < 25 && !["soins", "remede"].includes(a.acte) ? "ta santé t'inquiète" : "";
   if (pire && S.tour - (a.alerte || -99) >= enTours(3)) { a.alerte = S.tour; a.imprevu = a.imprevu || pire; }
-  if (a.imprevu && bilan === "ok" && a.refl.n < PARJOUR && !(nuit() && !a.reveil)) return reflechir(a);
+  if (a.imprevu && bilan === "ok" && a.refl.n < (a.voyage ? 3 : PARJOUR) && !(nuit() && !a.reveil)) return reflechir(a);
   suivreProgramme(a); a.reveil = false; return bilan;
 }
 function suivreProgramme(a) {
@@ -325,10 +325,11 @@ const tableau = () => `MOMENT : ${quand()} (tour ${S.tour}).
 HABITANTS
 ${S.agents.map(a => `* ${fiche(a)}\n  Fait : ${a.detail || acteDe(a).inf} (${nomLieu(a.lieu)}). Pense : ${a.pensee || "?"} Veut : ${a.intention || "?"}`).join("\n")}
 JOURNAL RÉCENT
-${S.journal.filter(e => e.k !== "pensee" && e.k !== "intention").slice(-18).map(e => `[${horloge(e.t)}${e.vu ? ", connu de " + (e.vu.map(i => S.agents[i].nom).join(" et ") || "personne") : ""}] ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "rien encore"}
+${S.journal.filter(e => e.k !== "pensee" && e.k !== "intention").slice(-18).map(e => `[${horloge(e.t)}${e.vu ? ", connu de " + (e.vu.map(i => nomA(i, e.t)).join(" et ") || "personne") : ""}] ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "rien encore"}
 RÈGLES : ${Object.keys(REGLES).map(k => `${k} ×${S.regles[k]}`).join(", ")}. Lois votées par les habitants : ${loisTexte()}. Lieux fermés par toi : ${Object.keys(S.ferme).filter(l => S.ferme[l] >= S.tour).join(", ") || "aucun"}.
 TOI : humeur ${S.mj.humeur}, estime pour le spectateur ${S.mj.estime}/100. Fil d'intrigue : ${S.mj.intrigue || "à inventer"}. Promesse faite au spectateur : ${S.mj.promesse || "aucune"}. Faveurs que tu lui dois, pour des paris perdus : ${S.mj.faveurs}.
 TES PLUMES : ${Math.floor(S.mj.plumes)} sur ${PLUMES.max}.${S.mj.plumes < 5 ? " Tu es presque nu et tu en as honte." : ""}
+VOYAGEURS : ${voyageurs().map(a => `${a.nom}, ${a.metier}, repart au matin du jour ${a.voyage.fin}`).join(" ; ") || "aucun"}. ${placesLibres() > 0 ? `Tu peux en faire venir ${placesLibres()}.` : "Plus de place pour en accueillir."}${S.carnet.length ? ` Déjà venus, et pouvant revenir avec leurs souvenirs : ${S.carnet.map(q => `${q.nom} (${q.metier})`).join(", ")}.` : ""}
 TENSIONS DÉJÀ LÀ : ${tensions().join(" ; ") || "aucune"}.`;
 // Ce qui couve sans que personne ne l'ait inventé : Corvin attise au lieu de fabriquer.
 function tensions() {
@@ -361,6 +362,7 @@ Actions possibles (0 à 2, dont une seule éclipse). Prix en plumes : ${Object.e
 {"type":"regle","regle":"${Object.keys(REGLES).join("|")}","valeur":0.5 à 2,"texte":"annonce"}
 {"type":"meteo","valeur":"${Object.keys(METEOS).join("|")}","texte":"..."}
 {"type":"fermer","lieu":"id","tours":1 à 8,"texte":"..."}
+{"type":"voyageur","nom":"prénom inventé, ou celui d'un voyageur déjà venu","genre":"homme|femme","age":18 à 90,"metier":"...","origine":"d'où il ou elle vient, commençant par de, du ou d'","but":"infinitif, sa raison de s'arrêter","caractere":"1 phrase à la 3e personne, commençant par un verbe","opinions":"ses idées, 1 phrase à la 3e personne, commençant par un verbe","traits":{"trait":0 à 100},"jours":1 à 3} : une personne de passage, dont les idées bousculent celles du village. Si le spectateur en a décrit une, respecte sa description. Toujours un personnage inventé, jamais une personne réelle. Traits : ${Object.keys(TRAITS).join(", ")},
 {"type":"veto","texte":"tu annules la dernière loi votée, avec panache"}
 {"type":"eclipse","texte":"ce que les habitants vivent, 2 phrases","modifs":[1 à 4 parmi :
   {"type":"construire","ou":"emplacement libre, ou id d'un bâtiment pour l'intérieur","objet":OBJET},
@@ -381,7 +383,7 @@ Réponds seulement par un objet JSON :
   if (S !== v) return "stop";
   const M = S.mj;
   M.humeur = court(r.humeur, 60) || M.humeur; M.intrigue = court(r.intrigue, 400) || M.intrigue;
-  if (typeof r.promesse === "string") M.promesse = court(r.promesse, 240);
+  if (typeof r.promesse === "string") M.promesse = court(r.promesse, 500);
   for (const x of (Array.isArray(r.actions) ? r.actions : []).slice(0, 2)) if (x && typeof x === "object" && PLUMES[x.type] && x.type !== "max" && PLUMES[x.type] <= M.plumes) { ORIGINE = x.demande === true ? "v" : "c"; const n = S.n; try { action(x); } finally { ORIGINE = null; } if (S.n > n) M.plumes -= PLUMES[x.type]; }
   M.mot = court(r.mot, 320);
   if (M.mot) { M.chat.push({ de: "corvin", x: M.mot, t: Math.round(minutes()), scene: true }); dire("mj", M.mot, "mj"); }
@@ -409,6 +411,8 @@ function action(x) {
     S.meteo = x.valeur; piste({ w: S.meteo }); noter("evenement", txt || METEOS[x.valeur], { h: METEOS[x.valeur] });
   } else if (x.type === "fermer" && LIEUX[x.lieu] && !/^maison/.test(x.lieu)) {
     S.ferme[x.lieu] = S.tour + Math.round(borne(nombre(x.tours, 2), 1, 8)); noter("regle", txt || "Le lieu ferme ses portes.", { h: `Fermé : ${nomLieu(x.lieu)}`, l: x.lieu });
+  } else if (x.type === "voyageur") {
+    accueillir(x, ORIGINE || "c");
   } else if (x.type === "veto") {
     const q = S.votes.at(-1); if (!q?.ok || q.abroge || q.veto || !S.lois.includes(q.x)) return; q.veto = true; S.lois = S.lois.filter(l => l !== q.x); noter("regle", `${txt} Loi annulée : ${q.x}`, { h: "Veto de Corvin" }); for (const a of S.agents) retenir(a, `Une force inconnue a effacé notre loi : ${q.x}`); annonce("Veto de Corvin", txt);
   } else if (x.type === "eclipse" && Array.isArray(x.modifs) && !(S.mj.eclipse && S.tour - S.mj.eclipse < enTours(4))) {
@@ -428,7 +432,7 @@ async function parlerAuMaitre(texte) {
 
 ${tableau()}
 
-Le spectateur te parle. Lui seul te parle, et il ne peut agir sur le village qu'en te convainquant. Tes interventions ont lieu toutes les deux ou trois heures de village et te coûtent des plumes (éclipse ${PLUMES.eclipse}, événement ${PLUMES.evenement}, cadeau ${PLUMES.cadeau}) : ne prétends pas avoir déjà agi, annonce ce que tu comptes faire (ou refuses de faire) à ta prochaine intervention. Tu peux aussi sculpter des objets et transformer la ville pendant une éclipse : si le spectateur te le demande et te convainc, promets-le précisément. Ne révèle les pensées des habitants que si cela te plaît. Si le spectateur veut leur poser une question, tu peux accepter de la porter à leurs fenêtres : reformule-la à ta façon dans "question". ${S.mj.faveurs ? "Tu lui dois une faveur : tu ne peux pas refuser une demande raisonnable." : ""} ${S.mj.dort === jour(minutes()) ? "Tu dormais, tête sous l'aile : tu réponds de mauvaise humeur, et tu n'agiras que demain." : ""}
+Le spectateur te parle. Lui seul te parle, et il ne peut agir sur le village qu'en te convainquant. Tes interventions ont lieu toutes les deux ou trois heures de village et te coûtent des plumes (éclipse ${PLUMES.eclipse}, événement ${PLUMES.evenement}, cadeau ${PLUMES.cadeau}) : ne prétends pas avoir déjà agi, annonce ce que tu comptes faire (ou refuses de faire) à ta prochaine intervention. Tu peux aussi sculpter des objets et transformer la ville pendant une éclipse : si le spectateur te le demande et te convainc, promets-le précisément. Tu peux de même faire venir un voyageur de passage : si le spectateur le décrit et que l'idée te plaît, garde dans "promesse" tous les détails donnés (nom, métier, caractère, idées). Si c'est une personne réelle, propose plutôt un personnage inventé. Ne révèle les pensées des habitants que si cela te plaît. Si le spectateur veut leur poser une question, tu peux accepter de la porter à leurs fenêtres : reformule-la à ta façon dans "question". ${S.mj.faveurs ? "Tu lui dois une faveur : tu ne peux pas refuser une demande raisonnable." : ""} ${S.mj.dort === jour(minutes()) ? "Tu dormais, tête sous l'aile : tu réponds de mauvaise humeur, et tu n'agiras que demain." : ""}
 Réponds toujours, y compris au dernier message, seulement par un objet JSON :
 {"reponse":"ta réplique, 1 à 4 phrases","humeur":"1 à 4 mots","estime":entier de -10 à 10 (variation de ton estime pour lui),"promesse":"ce que tu t'engages à faire à ta prochaine intervention, ou vide","question":"question à poser à chaque habitant, ou vide","faveur": true si tu viens de t'acquitter d'une faveur due}
 
@@ -438,7 +442,7 @@ Toi :`;
   try {
     const r = await demander(p, true); if (S !== v) return;
     M.humeur = court(r.humeur, 60) || M.humeur; M.estime = borne(Math.round(M.estime + borne(nombre(r.estime), -10, 10)));
-    if (court(r.promesse)) M.promesse = court(r.promesse, 240); if (court(r.question)) M.question = court(r.question, 240); if (r.faveur === true && M.faveurs) M.faveurs--;
+    if (court(r.promesse)) M.promesse = court(r.promesse, 500); if (court(r.question)) M.question = court(r.question, 240); if (r.faveur === true && M.faveurs) M.faveurs--;
     const x = court(r.reponse, 900) || "Croâ. J'ai perdu le fil. Répétez donc ?";
     M.chat.push({ de: "corvin", x, t: Math.round(minutes()) }); dire("mj", x, "mj"); return "ok";
   } catch (e) { if (S === v) { M.chat.pop(); if (!fatale(e)) return "Corvin n'a pas répondu. Votre message est toujours là, renvoyez-le."; return FATALES[e.code]; } }

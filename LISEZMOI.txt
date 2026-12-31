@@ -17,6 +17,12 @@ CRÉER UN VILLAGE
 Réglages > nouveau village : nombre d'habitants, fréquence des choix, durée réelle d'une heure de village, journaux lus.
 Plus il y a d'habitants et de choix, plus le village consomme.
 
+LES VOYAGEURS
+Le village compte 2 à 6 habitants. Certains matins, un ou deux voyageurs s'arrêtent un à trois jours chez un habitant,
+avec leur caractère et leurs opinions. Ils peuvent revenir plus tard en se souvenant du village.
+Pour en inviter un, décrivez-le à Maître Corvin (bouton "Inviter un voyageur"). Il décide, comme toujours.
+Un voyageur consomme comme un habitant, dans la même limite de 25 %.
+
 LE JOURNAL DU MATIN
 Quelques articles sont tirés au hasard dans des flux RSS français de tous bords. Les habitants les lisent
 et peuvent en tirer des opinions. Ce sont des personnages : leurs avis ne sont pas des faits.

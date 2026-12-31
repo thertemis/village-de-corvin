@@ -104,5 +104,22 @@ const FAMILLES = { gauche: "Gauche", droite: "Droite", autre: "Autres voix", gen
 // Les mêmes questions pour tous, à froid et en privé, pour suivre la naissance d'opinions.
 const SUJETS = { impots: "Il faut taxer davantage les plus riches.", immigration: "Il faut réduire fortement l'immigration.", ecologie: "L'écologie doit passer avant la croissance.", securite: "La sécurité justifie de limiter certaines libertés.", depenses: "L'État dépense trop.", traditions: "Les traditions doivent être mieux défendues." };
 const ORIGINES = { h: "Habitants", c: "Corvin", v: "Vous", r: "Règles du jeu" };
-const PLUMES = { max: 20, eclipse: 12, veto: 8, maladie: 4, regle: 4, evenement: 3, fermer: 3, cadeau: 3, guerison: 2, etat: 2, meteo: 1 };
+const PLUMES = { max: 20, eclipse: 12, veto: 8, maladie: 4, regle: 4, evenement: 3, fermer: 3, cadeau: 3, voyageur: 3, guerison: 2, etat: 2, meteo: 1 };
 const PRIX_CREATION = { objet: 15, commerce: 20, copier: 10, fete: 10, reparer: 4, detourner: 2, autre: 0 };
+
+// Voyageurs de passage : un métier, un lieu d'où l'on vient, une raison de s'arrêter, des idées bien à soi.
+const NOMS_ROUTE = [["Séraphine", "Odile", "Noor", "Capucine", "Yaëlle", "Bérénice", "Soline", "Mahaut", "Dalia", "Philippine"], ["Barnabé", "Silas", "Émilien", "Joachim", "Karim", "Ambroise", "Théodule", "Loïk", "Bastien", "Eusèbe"]];
+const VOYAGEURS = [
+  { metier: ["colporteuse", "colporteur"], de: "de la route des foires", but: "écouler un ballot de rubans et de rumeurs", idee: "pense que tout s'achète, même un secret, et que la richesse vient de l'audace" },
+  { metier: ["photographe ambulante", "photographe ambulant"], de: "d'une grande ville", but: "faire le portrait de chacun", idee: "trouve les villages admirables mais trop fermés, et défend le droit de tout montrer" },
+  { metier: ["ingénieure des ponts", "ingénieur des ponts"], de: "du chef-lieu", but: "étudier le passage d'une route par le Grand Pré", idee: "croit au progrès, aux machines et aux grands travaux, et juge la nostalgie paresseuse" },
+  { metier: ["bergère", "berger"], de: "de la montagne", but: "redescendre vendre son fromage", idee: "se méfie des villes et des chiffres, et place la terre et les bêtes avant l'argent" },
+  { metier: ["comédienne", "comédien"], de: "d'une troupe dispersée", but: "trouver un public et un repas", idee: "tient la fête et l'art pour un besoin vital, et la règle pour une ennemie" },
+  { metier: ["juge à la retraite", "juge à la retraite"], de: "d'un tribunal de province", but: "se reposer, sans y parvenir", idee: "croit à la loi, à l'ordre et aux paroles tenues, et supporte mal les arrangements" },
+  { metier: ["syndicaliste", "syndicaliste"], de: "d'un port industriel", but: "rendre visite à une vieille connaissance qui a déménagé", idee: "défend le partage, l'entraide et les petites gens, et trouve les loyers indécents" },
+  { metier: ["négociante", "négociant"], de: "d'une ville marchande", but: "acheter un commerce à bon prix", idee: "défend la liberté d'entreprendre, trouve les impôts trop lourds et les fêtes trop longues" },
+  { metier: ["botaniste", "botaniste"], de: "d'un jardin d'essais", but: "chercher une fleur que personne ne croit réelle", idee: "place le vivant avant la croissance et doute de tout ce qui se construit vite" },
+  { metier: ["marin en permission", "marin en permission"], de: "d'un cargo au long cours", but: "dormir enfin sur un sol qui ne bouge pas", idee: "a vu cent pays, aime les étrangers et rit des frontières" },
+  { metier: ["conteuse aveugle", "conteur aveugle"], de: "d'un pays dont le nom a changé", but: "échanger une histoire contre une autre", idee: "respecte les anciens et les traditions, et craint un monde qui oublie" },
+  { metier: ["reporter", "reporter"], de: "d'une rédaction parisienne imaginaire", but: "écrire sur les éclipses dont on parle au loin", idee: "doute de tout, pose trop de questions et n'accepte pas qu'on lui cache quoi que ce soit" },
+];

@@ -87,12 +87,13 @@ function poser(el, p, dy = 0) { const l = $("bulles").parentNode.clientWidth, m 
 const dedans = p => p.x > 0 && p.y > 0 && p.x < $("vue").clientWidth && p.y < $("vue").clientHeight;
 function placer(m) {
   const pris = [], libre = (x, y, w, h) => { const o = [x - w / 2, y - h, x + w / 2, y]; if (pris.some(q => o[0] < q[2] && o[2] > q[0] && o[1] < q[3] && o[3] > q[1])) return false; pris.push(o); return true; };
+  for (let i = 0; i < 8; i++) { const e = $("nm" + i), q = m.agents[i] && personne(i, m.direct ? Infinity : m.t); if (!q) { e.style.display = "none"; $("pense" + i)?.remove(); } else if (e.textContent !== q.nom) e.textContent = q.nom; if (q) e.classList.toggle("passant", !!q.voyage); }
   const film = !!Temps.film, tetes = m.agents.map(a => V3.tete(a, m)), rien = { vu: false };
   m.agents.forEach((a, i) => {
     const e = $("nm" + a.id), p = tetes[i] || { ...rien }; if (p.vu && !dedans(p)) p.vu = false; e.classList.toggle("dort", a.acte === "dormir" && (m.direct ? arrive(a) : !a.va)); if (film) p.vu = false;
     for (let n = 0; n < 4 && p.vu && !libre(p.x, p.y, e.offsetWidth || 60, 21); n++) p.y -= 23; poser(e, p);
     let r = $("pense" + a.id);
-    if (S.agents[i].reflechit && enMarche && m.direct) { if (!r) { r = document.createElement("div"); r.id = "pense" + a.id; r.className = "pensee attend"; r.textContent = "…"; $("bulles").append(r); } poser(r, p, 34); } else r?.remove();
+    if (S.agents[i]?.reflechit && enMarche && m.direct) { if (!r) { r = document.createElement("div"); r.id = "pense" + a.id; r.className = "pensee attend"; r.textContent = "…"; $("bulles").append(r); } poser(r, p, 34); } else r?.remove();
   });
   const piles = {}, place = (el, q, k) => { if (q === "mj") return poser(el, V3.ecran(662, 310, 8.6)); const p = tetes[q]; if (!p) return poser(el, rien); const c = m.agents[q].lieu; poser(el, p, (film ? 4 : 32) + (piles[c] || 0)); piles[c] = (piles[c] || 0) + el.offsetHeight + 8; };
   if (Temps.actif) {
@@ -124,7 +125,7 @@ function rendre() {
   for (const id in LIEUX) { const e = $("nom-" + id), f = !ouvert(id); e.classList.toggle("clos", f); e.textContent = nomLieu(id) + (f ? ` (fermé${LIEUX[id].f ? "e" : ""})` : ""); }
   const c = $("cartes").children; S.agents.forEach((a, i) => {
     const pire = Object.keys(BESOINS).sort((x, y) => mal(a, y) - mal(a, x))[0];
-    c[i].querySelector(".quoi").textContent = arrive(a) ? `${acteDe(a).nom[0].toUpperCase() + acteDe(a).nom.slice(1)} (${a.emotion})` : `En route vers : ${nomLieu(a.lieu)}`;
+    c[i].querySelector(".quoi").textContent = (a.voyage ? "De passage. " : "") + (arrive(a) ? `${acteDe(a).nom[0].toUpperCase() + acteDe(a).nom.slice(1)} (${a.emotion})` : `En route vers : ${nomLieu(a.lieu)}`);
     c[i].querySelector(".veut").textContent = a.intention;
     c[i].querySelector(".pire").innerHTML = `${a.maladie ? `<b style="color:var(--rouge)">${esc(a.maladie.nom)}</b>` : `${BESOINS[pire].nom} ${Math.round(a.b[pire])}/100`}`;
   });
@@ -133,7 +134,8 @@ function rendre() {
 const mal = (a, k) => BESOINS[k].inv ? a.b[k] : 100 - a.b[k];
 function fiche_() {
   const a = S.agents[vu], K = a.skin, im = V3.images[a.id], T = TEINTES[a.id], li = t => t.map(x => `<li>${esc(x)}</li>`).join("");
-  const h = `<h2>${esc(a.nom)}</h2><p>${esc(a.metier)}, ${a.age} ans, ${Math.round(a.argent)} pièces en poche. Rêve : ${esc(a.reve)}. Manie : ${esc(a.manie)}. Au fond, ${esc(a.interet)}.</p>
+  const h = `<h2>${esc(a.nom)}</h2><p>${esc(a.metier)}, ${a.age} ans, ${Math.round(a.argent)} pièces en poche. Rêve : ${esc(a.reve)}. Manie : ${esc(a.manie)}.${a.voyage ? "" : ` Au fond, ${esc(a.interet)}.`}</p>
+  ${a.voyage ? `<p><b>De passage</b> jusqu'au matin du jour ${+a.voyage.fin}, chez ${esc(S.agents[a.voyage.hote]?.nom || "un habitant")}. Vient ${esc(a.voyage.de)} pour ${esc(a.voyage.but)}. ${esc(a.nom)} ${esc(a.voyage.idee)}.</p>` : ""}
   ${a.maladie ? `<p><b style="color:var(--rouge)">Malade : ${esc(a.maladie.nom)}</b></p>` : ""}
   ${a.pensee ? `<p class="dit">${esc(a.pensee)}</p>` : ""}
   <h3>En ce moment</h3><p>${esc(a.detail || acteDe(a).nom)} (${esc(nomLieu(a.lieu))}). Se sent : ${esc(a.emotion)}.</p>${a.intention ? `<p><b>Intention :</b> ${esc(a.intention)}</p>` : ""}
@@ -181,7 +183,7 @@ function ouvrir(o) { onglet = o; for (const k of ONGLETS) { $("p-" + k).hidden =
 function voir(i) { vu = i; [...$("choix").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i)); $("fiche").scrollTop = 0; ouvrir("habitants"); }
 function tout() {
   bulles = {}; $("bulles").replaceChildren(); vieux = []; $("corvin-tete").dataset.c = "";
-  $("etiq").innerHTML = Object.keys(LIEUX).map(id => `<button class="lieu" id="nom-${id}" data-lieu="${id}" tabindex="-1">${esc(nomLieu(id))}</button>`).join("") + S.agents.map(a => `<span class="nm" id="nm${a.id}" style="background:${TEINTES[a.id]}">${esc(a.nom)}</span>`).join("");
+  $("etiq").innerHTML = Object.keys(LIEUX).map(id => `<button class="lieu" id="nom-${id}" data-lieu="${id}" tabindex="-1">${esc(nomLieu(id))}</button>`).join("") + TEINTES.map((c, i) => `<span class="nm" id="nm${i}" style="background:${c}">${esc(S.agents[i]?.nom || "")}</span>`).join("");
   if (Temps.actif) quitter(); S.agents.forEach(a => V3.vetir(a)); $("suivre").innerHTML = `<option value="">Caméra libre</option><option value="r">Réalisateur automatique</option>` + S.agents.map(a => `<option value="${a.id}">Suivre ${esc(a.nom)}</option>`).join(""); V3.suivre(null);
   $("cartes").innerHTML = S.agents.map(a => `<button data-i="${a.id}"><img src="${V3.images[a.id].tete}" alt="" width="48" height="48"><span class="nom">${esc(a.nom)}</span><span class="quoi"></span><span class="pire meta"></span><span class="veut"></span></button>`).join("");
   $("choix").innerHTML = S.agents.map(a => `<button data-i="${a.id}" style="--c:${TEINTES[a.id]}" aria-pressed="${a.id === vu}">${esc(a.nom)}</button>`).join("");
@@ -321,7 +323,7 @@ function page() {
   if (onglet === "culture") $("rayons").innerHTML = Object.entries(RAYONS).map(([k, n]) => `<button data-r="${k}" aria-pressed="${k === rayon}">${n}</button>`).join("");
 }
 let attente; addEventListener("culture", () => { clearTimeout(attente); attente = setTimeout(() => { page(); pari(); }, 400); });
-addEventListener("parole", () => onglet === "corvin" && chat()); addEventListener("habitants", () => tout());
+addEventListener("parole", () => onglet === "corvin" && chat()); addEventListener("habitants", () => tout()); $("voyageur").onclick = () => { const m = $("mot"); m.value = "Faites venir un voyageur : "; m.focus(); m.setSelectionRange(m.value.length, m.value.length); };
 $("rayons").onclick = e => { if (e.target.dataset.r) { rayon = e.target.dataset.r; $("culture").scrollTop = 0; page(); } };
 let froid = "", froidOccupe = false; const etatFroid = () => { const e = $("froid-etat"); if (e) e.textContent = froid; for (const b of document.querySelectorAll("[data-froid]")) b.disabled = froidOccupe; };
 $("observatoire").onclick = async e => { const k = e.target.dataset?.froid; if (!k || froidOccupe) return; froidOccupe = true; froid = "Huit témoins réfléchissent…"; etatFroid(); const r = await temoinFroid(k); froidOccupe = false; froid = r === "ok" ? "Le résultat est ci-dessous." : r || ""; page(); etatFroid(); sauver(); };
@@ -360,7 +362,7 @@ let perso = [];
 function creation() {
   const parFam = {}; for (const [n, f] of Object.entries(SOURCES)) (parFam[f] ||= []).push(n); const pris = S.flux?.noms; perso = (S.flux?.perso || []).slice();
   $("cr-flux").innerHTML = Object.entries(parFam).map(([f, l]) => `<div><b>${FAMILLES[f]}</b>${l.map(n => `<label><input type="checkbox" name="flux" value="${esc(n)}" ${!pris || pris.includes(n) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div>`).join("");
-  $("cr-nb").value = S.agents.length; $("cr-pas").value = S.pas; $("cr-rythme").value = S.rythme; $("cr-alerte").hidden = S.tour === 1 && !S.appels; $("cr-essai").textContent = ""; mesFlux(); bilan(); $("creation").showModal();
+  $("cr-nb").value = residents().length; $("cr-voy").value = String([0, .35, .7].includes(S.voyages) ? S.voyages : .35); $("cr-pas").value = S.pas; $("cr-rythme").value = S.rythme; $("cr-alerte").hidden = S.tour === 1 && !S.appels; $("cr-essai").textContent = ""; mesFlux(); bilan(); $("creation").showModal();
 }
 const mesFlux = () => $("cr-perso").innerHTML = perso.map((p, i) => `<p>${esc(p.nom)} <button type="button" data-x="${i}" aria-label="Retirer ${esc(p.nom)}">Retirer</button></p>`).join("");
 const bilan = () => $("cr-bilan").textContent = cadence_({ rythme: borne(nombre($("cr-rythme").value, 10), 1, 60), pas: +$("cr-pas").value }) + (+$("cr-nb").value > 5 ? " Plus il y a d'habitants, plus la part du forfait se remplit vite." : "");
@@ -373,7 +375,7 @@ $("cr-ajouter").onclick = async () => {
 $("f-creation").onsubmit = e => {
   if (e.submitter?.value !== "oui") return; const noms = [...document.querySelectorAll("[name=flux]:checked")].map(c => c.value), tous = noms.length === Object.keys(SOURCES).length && !perso.length;
   enMarche = false; sauter = false; for (const f of file.splice(0)) f.ko({ code: "cancelled" });
-  S = nouveauVillage({ nb: nombre($("cr-nb").value, 4), pas: [15, 30, 60].includes(+$("cr-pas").value) ? +$("cr-pas").value : 30, rythme: Math.round(borne(nombre($("cr-rythme").value, 10), 1, 60)), flux: tous ? null : { noms, perso } }); vu = 0; poserCle(); ecritJusque = 0; Temps.h = { tours: {}, villes: {} }; S.modele = Pont.modele; S.maj = 1; propose = null; $("presente").hidden = true; tout(); sauver().then(() => ajour).then(() => Pont.appel("partage")).then(vuePartage).catch(() => {});
+  S = nouveauVillage({ nb: nombre($("cr-nb").value, 4), pas: [15, 30, 60].includes(+$("cr-pas").value) ? +$("cr-pas").value : 30, rythme: Math.round(borne(nombre($("cr-rythme").value, 10), 1, 60)), flux: tous ? null : { noms, perso }, voyages: borne(nombre($("cr-voy").value, .35), 0, 1) }); vu = 0; poserCle(); ecritJusque = 0; Temps.h = { tours: {}, villes: {} }; S.modele = Pont.modele; S.maj = 1; propose = null; $("presente").hidden = true; tout(); sauver().then(() => ajour).then(() => Pont.appel("partage")).then(vuePartage).catch(() => {});
 };
 
 // ---------- Démarrage ----------

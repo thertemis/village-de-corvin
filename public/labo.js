@@ -2,7 +2,7 @@
 const entretienDu = () => { const j = jour(minutes()); return !nuit() && !Pont.budget?.eco && S.agents.every(a => a.acte !== "dormir") && (S.mj.question ? S.entretien !== j : !S.entretien || j - S.entretien >= 7); };
 async function entretiens(v) {
   const j = jour(minutes()), question = S.mj.question; S.entretien = j; S.mj.question = "";
-  const l = await Promise.all(S.agents.map(async a => {
+  const l = await Promise.all(residents().map(async a => {
     const r = await demander(`Tu es un habitant d'un petit village de fiction. Un vieux corbeau s'est posé à ta fenêtre. Vous êtes seuls, personne n'en saura rien.
 
 TOI
@@ -49,7 +49,7 @@ async function temoinFroid(sujet) {
 // Les mesures d'une journée, prises au lever du lendemain.
 function releverStats(j) {
   if (j < 1 || S.stats.some(q => q.j === j)) return;
-  const rel = S.agents.flatMap(a => S.agents.filter(o => o !== a).map(o => a.rel[o.id])), arg = S.agents.map(a => a.argent).sort((x, y) => x - y), som = arg.reduce((s, x) => s + x, 0), n = arg.length;
+  const L = residents(), rel = L.flatMap(a => L.filter(o => o !== a).map(o => a.rel[o.id])), arg = L.map(a => a.argent).sort((x, y) => x - y), som = arg.reduce((s, x) => s + x, 0), n = arg.length;
   const hier = S.sujets.filter(q => q.j === j), avant = S.sujets.filter(q => q.j < j).slice(-25), pareil = (x, y) => { const a = mots_(x), b = mots_(y), c = [...a].filter(m => b.has(m)).length; return c / Math.max(1, Math.min(a.size, b.size)) > .4; };
   S.stats.push({ j, lien: rel.reduce((s, x) => s + x, 0) / rel.length, ecart: Math.max(...rel) - Math.min(...rel), gini: som ? arg.reduce((s, x, i) => s + (2 * (i + 1) - n - 1) * x, 0) / (n * som) * 100 : 0, mots: S.mots.filter(q => new Set(q.usages.map(u => u.a)).size > 1).length, repet: hier.length && avant.length ? hier.filter(q => avant.some(z => pareil(z.x, q.x))).length / hier.length * 100 : null, or: { ...S.compte } });
   S.compte = { h: 0, c: 0, v: 0, r: 0 }; if (S.stats.length > 120) S.stats.shift(); dispatchEvent(new Event("culture"));

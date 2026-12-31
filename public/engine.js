@@ -16,7 +16,7 @@ function skinDepart(a) {
 function completer(s) {
   s.ville ||= { n: 0, objets: [], teintes: {}, noms: {}, sol: "herbe" }; s.pistes ||= []; s.cles ||= {}; s.chroniques ||= { h: [], j: [], s: [] };
   for (const a of s.agents) { a.durables ||= []; a.engagements ||= []; a.fils ||= {}; a.main ||= null; a.skin ||= skinDepart(a); a.style ||= ""; a.tenue ||= "tenue de voyage"; a.tenueTour ||= 0; a.reflechit = false; }
-  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0;
+  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0; s.carnet ||= []; s.voyages ??= .35; s.passage ||= 0;
   s.mj.plumes ??= 12; s.mj.dort ||= 0; s.mj.faveurs ||= 0; s.mj.dernier ??= -99; s.mj.question ||= "";
   const libres = melange(INTERETS.filter(x => !s.agents.some(a => a.interet === x)));
   for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; }
@@ -38,7 +38,7 @@ function changerTenue(a, t) {
 }
 
 function nouveauVillage(o = {}) {
-  const nb = borne(Math.round(o.nb || 4), 2, 8), tous = Array.from({ length: nb }, (_, i) => i);
+  const nb = borne(Math.round(o.nb || 4), 2, 6), tous = Array.from({ length: nb }, (_, i) => i);
   const metiers = melange(METIERS), genres = melange(tous.map(i => i % 2)), reves = melange(REVES), manies = melange(MANIES);
   const noms = [melange(NOMS[0]), melange(NOMS[1])];
   const agents = genres.map((g, i) => ({
@@ -52,7 +52,7 @@ function nouveauVillage(o = {}) {
     acte: "repos", detail: "", lieu: "maison" + i % 4, x: LIEUX["maison" + i % 4].x, y: RUES[LIEUX["maison" + i % 4].r], chemin: [], decide: 0,
   }));
   return completer({
-    v: 1, id: "v" + Date.now().toString(36), cree: Date.now(), maj: 0, tour: 1, base: 450, frac: 0, phase: "decide", appels: 0, n: 0, rythme: o.rythme || 10, pas: o.pas || 30, flux: o.flux || null,
+    v: 1, id: "v" + Date.now().toString(36), cree: Date.now(), maj: 0, tour: 1, base: 450, frac: 0, phase: "decide", appels: 0, n: 0, rythme: o.rythme || 10, pas: o.pas || 30, flux: o.flux || null, voyages: o.voyages ?? .35,
     agents, regles: { faim: 1, fatigue: 1, stress: 1, prix: 1, salaires: 1 }, meteo: "soleil", ferme: {}, lois: [], journal: [],
     mj: { humeur: "impatient d'entrer en scène", estime: 50, intrigue: "", promesse: "", mot: "", chat: [] },
   });
@@ -69,9 +69,13 @@ function ouvert(id) {
   const o = LIEUX[id].h; if (!o) return true;
   const h = heure(); return (h >= o[0] && h < o[1]) || h + 24 < o[1];
 }
-const chez = a => "maison" + a.id % 4, logent = id => S.agents.filter(a => chez(a) === id);
+// Les voyageurs occupent les dernières places du tableau, et la rendent en partant.
+const residents = () => S.agents.filter(a => !a.voyage), voyageurs = () => S.agents.filter(a => a.voyage);
+const chez = a => "maison" + (a.voyage?.hote ?? a.id) % 4, logent = id => residents().filter(a => chez(a) === id);
+// Qui tenait la place i à la minute t, même s'il est parti depuis.
+const personne = (i, t = Infinity) => S.anciens.filter(q => q.id === +i && t < q.t).sort((a, b) => a.t - b.t)[0] || S.agents[i] || S.anciens.findLast(q => q.id === +i);
 // Le nom que portait l'habitant i à la minute t : il a pu partir depuis.
-const nomA = (i, t) => S.anciens.filter(q => q.id === +i && t < q.t).sort((a, b) => a.t - b.t)[0]?.nom || S.agents[i]?.nom || "?";
+const nomA = (i, t) => personne(i, t)?.nom || "?";
 const nomLieu = id => S.ville.noms[id] ? S.ville.noms[id] : /^maison/.test(id) ? (logent(id).length ? "Chez " + logent(id).map(a => a.nom).join(" et ") : "Maison à louer") : LIEUX[id].nom;
 const de = n => /^[AEIOUYÉÈÊÂÎÏaeiouyéè]/.test(n) ? "d'" + n : "de " + n;
 const arrive = a => !a.chemin.length;

@@ -1,6 +1,6 @@
 # Le village de Corvin
 
-Un village en 3D dont les habitants sont joués par Claude. Ils ont des besoins, des liens, des opinions et des projets. Ils lisent le journal, inventent des mots, votent des lois et bâtissent. Un corbeau, Maître Corvin, tient le rôle de maître du jeu.
+Un village en 3D dont les habitants sont joués par Claude. Ils ont des besoins, des liens, des opinions et des projets. Ils lisent le journal, inventent des mots, votent des lois et bâtissent. Des voyageurs s'arrêtent quelques jours, avec leurs propres idées. Un corbeau, Maître Corvin, tient le rôle de maître du jeu.
 
 **[Voir les villages publiés](https://thertemis.github.io/village-de-corvin/)**
 

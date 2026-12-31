@@ -63,6 +63,7 @@ function reparer(t) {
       if (/^\s*(:|[}\]]|$|,\s*(["{[}\]\d+-]|true|false|null))/.test(suite)) { txt = false; r += c; } else r += '\\"';
       continue;
     }
+    if (c === '"' && /^\s*[}\]]/.test(t.slice(i + 1))) continue;
     if (c === '"') { txt = true; r += c; }
     else if (c === "{" || c === "[") { pile.push(c === "{" ? "}" : "]"); r += c; }
     else if (c === "}" || c === "]") {
@@ -235,7 +236,7 @@ async function sessionCommune() {
 const paquet = v => zlib.gzipSync(JSON.stringify(v), { level: 9 }).toString("base64");
 const jourTour = (n, pas) => Math.floor((450 + (n - 1) * pas) / 1440) + 1;
 function publicEtat(s) {
-  const { journal, pistes, cles, ...e } = s, { chat, promesse, question, ...mj } = s.mj;
+  const { journal, pistes, cles, carnet, ...e } = s, { chat, promesse, question, ...mj } = s.mj;
   return { ...e, flux: s.flux ? { noms: s.flux.noms, perso: (s.flux.perso || []).map(p => ({ nom: p.nom })) } : null, mj: { ...mj, chat: [] }, agents: s.agents.map(({ archive, plan, messages, ...a }) => a), journaux: (s.journaux || []).map(q => ({ j: q.j, articles: q.articles.map(({ resume, ...a }) => a) })), paris: (s.paris || []).map(q => q.qui === "vous" ? { j: q.j, qui: "vous", x: "", res: q.res } : q) };
 }
 async function envoyer(v, table, id, data) {
@@ -257,7 +258,7 @@ function synchroniser(tout) {
         }
         if (nb) await envoyer(v, "journees", `${v.pub.slice(0, 28)}_${j}`, { village: v.pub, j, nb, contenu: paquet({ v: 1, j, tours, villes }) }); v.j = j;
       }
-      await envoyer(v, "villages", v.pub, { titre: p.titre || "Village sans nom", auteur: p.auteur, nb: s.agents.length, pas, rythme: Math.round(s.rythme), jour: fin, modele: String(s.modele || "sonnet"), maj: new Date().toISOString(), resume: JSON.stringify({ h: s.agents.map(a => [a.nom.slice(0, 24), a.metier.slice(0, 30)]), c: der ? [der.h.slice(0, 80), der.x.slice(0, 500)] : null, l: s.lois.length, m: (s.mots || []).length, o: (s.oeuvres || []).length, f: (s.flux?.noms || ["tous"]).slice(0, 16) }).slice(0, 4000), etat: paquet(publicEtat(s)) });
+      await envoyer(v, "villages", v.pub, { titre: p.titre || "Village sans nom", auteur: p.auteur, nb: s.agents.filter(a => !a.voyage).length, pas, rythme: Math.round(s.rythme), jour: fin, modele: String(s.modele || "sonnet"), maj: new Date().toISOString(), resume: JSON.stringify({ h: s.agents.filter(a => !a.voyage).map(a => [a.nom.slice(0, 24), a.metier.slice(0, 30)]), c: der ? [der.h.slice(0, 80), der.x.slice(0, 500)] : null, l: s.lois.length, m: (s.mots || []).length, o: (s.oeuvres || []).length, f: (s.flux?.noms || ["tous"]).slice(0, 16) }).slice(0, 4000), etat: paquet(publicEtat(s)) });
       v.t = Date.now(); p.erreur = "";
     } catch (e) { if (e.status === 401) p.cookie = ""; p.erreur = e.status === 401 ? "La session du site commun a expiré. Elle sera recréée au prochain envoi." : "Envoi impossible : " + String(e.message).slice(0, 160); console.log("  Site commun :", p.erreur); }
     ecrire(F_PARTAGE, p);
