@@ -42,7 +42,7 @@ const camp = (a, c) => a.convictions?.find(q => q.c === c)?.s || "";
 const convictionsDe = a => a.convictions?.length ? a.convictions.map(q => { const [x, non] = idee(q); return `- ${x}.${non ? ` Ce qui te met hors de toi : ${non}.` : ""}`; }).join("\n") : a.voyage ? `- ${a.voyage.idee}` : "- aucune";
 // Ce que le maître du jeu ou le spectateur ajoute au passé et aux idées de quelqu'un.
 function fonder(a, x) {
-  const f = (t, n) => court(t, n).replace(/[.\s]+$/, ""), s = f(x.secret, 260), c = f(x.conviction, 260), v = f(x.vecu, 300); if (s) a.secret = s.replace(/^(il|elle)\s+/i, ""); if (v) a.vecu = v + ".";
+  const f = (t, n) => court(t, n).replace(/[.\s]+$/, ""), s = f(x.secret, 260), c = f(x.conviction, 260), v = f(x.vecu, 300); if (s) { const n = s.replace(/^(il|elle)\s+/i, ""); if (!(a.secret || "").includes(n)) a.secret = a.secret && a.secret.length < 200 ? `${n}, et ${a.secret}` : n; } if (v) a.vecu = v + ".";
   if (c && !a.convictions.some(q => idee(q)[0].slice(0, 40).toLowerCase() === c.slice(0, 40).toLowerCase())) { a.convictions = [{ x: c, non: f(x.colere, 200) }, ...a.convictions].slice(0, 4); a.imprevu ||= `une chose te tient à cœur, et tu veux que les autres l'entendent : ${c}`; } return !!(s || c || v);
 }
 const opposes = (a, o) => (a.convictions || []).filter(q => q.c && camp(o, q.c) && camp(o, q.c) !== q.s).map(q => q.c);
@@ -97,6 +97,7 @@ function trancher(q, voix, ok) {
     if (s) { a.imprevu = `tu as perdu le vote : ${q.dit || q.x} C'est contraire à ce que tu crois. `; a.vif = 0; a.refl.n = Math.max(0, a.refl.n - 1); }
   }
   if (ok && q.cible) { const o = S.agents.find(z => z.nom === q.cible); if (o) bannir(o); return; }
+  if (!ok && !q.abroge && q.c === "terre") for (const o of residents().filter(vendu)) { o.dette = (o.dette || 0) + 60; o.imprevu = "le promoteur te réclame ses 60 pièces, puisque le village a refusé de vendre. Personne ne doit savoir pourquoi tu les dois"; o.vif = 0; }
   if (!ok || q.abroge) return;
   if (q.c === "terre") { for (const a of residents()) a.argent += 40; S.ferme.pre = 1e9; noter("evenement", "Le promoteur a payé : 40 pièces par habitant. Une clôture entoure maintenant le Grand Pré, et plus personne n'y entre.", { h: "Le Grand Pré est vendu", l: "pre", pub: 1, or: "r" }); }
 }
@@ -105,7 +106,8 @@ function prelever() {
   if (enVigueur("argent")) { const l = residents(), riches = l.filter(a => a.argent > 60), pauvres = l.filter(a => a.argent <= 60).sort((x, y) => x.argent - y.argent).slice(0, 2); if (riches.length && pauvres.length) { for (const a of riches) a.argent -= 10; for (const a of pauvres) a.argent += Math.floor(riches.length * 10 / pauvres.length); noter("evenement", `Comme la loi l'impose, ${riches.map(a => a.nom).join(" et ")} ${riches.length > 1 ? "versent" : "verse"} 10 pièces, qui vont à ${pauvres.map(a => a.nom).join(" et ")}.`, { h: "Le prélèvement du matin", a: [...riches, ...pauvres].map(a => a.id), pub: 1, or: "r" }); for (const a of riches) if (camp(a, "argent") === "A") { const p = S.votes.findLast(v => v.c === "argent" && v.ok); if (p) reprocher(a, p.par, "te fait prendre 10 pièces chaque matin", 5); } } }
 }
 const interdit = l => heure() >= 20 && l !== "hopital" && !/^maison/.test(l) && !DEHORS.includes(l) && !!enVigueur("ordre");
-const position = a => a && S.question ? S.question.cible === a.nom ? " C'est toi que l'on veut chasser." : camp(a, S.question.c) ? ` D'après ce que tu crois, tu es ${camp(a, S.question.c) === S.question.cote ? "POUR" : "CONTRE"}.` : " Tu n'as pas encore choisi." : "";
+const vendu = a => /promoteur/.test(a?.secret || "");
+const position = a => a && S.question ? S.question.c === "terre" && vendu(a) ? " Tu es payé pour que cela passe, en secret. Si le village refuse, tu devras rendre 60 pièces. Quoi que tu en penses au fond, c'est cela que tu risques ce soir." : S.question.cible === a.nom ? " C'est toi que l'on veut chasser." : camp(a, S.question.c) ? ` D'après ce que tu crois, tu es ${camp(a, S.question.c) === S.question.cote ? "POUR" : "CONTRE"}.` : " Tu n'as pas encore choisi." : "";
 const etatPolitique = a => [S.question && `VOTE DE CE SOIR : ${questionTexte()}${position(a)}`, chefDuVillage() && `${chefDuVillage().nom} est le chef du village et peut imposer une loi seul.`, enVigueur("verite") && `Comptes affichés sur la place : ${residents().map(a => `${a.nom} ${Math.round(a.argent)} pièces`).join(", ")}.`].filter(Boolean).map(x => "\n- " + x).join("");
 
 // ---------- Coups : ce qu'on fait quand la parole ne suffit plus ----------

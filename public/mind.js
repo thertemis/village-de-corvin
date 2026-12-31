@@ -290,7 +290,7 @@ const ecritsTexte = g => textesConnus(g).map(e => `[${e.id}] ${e.nom}${e.de ? `,
 const REPLIQUES = 40;
 const ditTexte = rep => rep.map((q, i) => `${i + 1}. ${nomA(q.a)}${q.g ? ` (${q.g})` : ""} : ${q.x || "(se tait)"}`).join("\n");
 function promptReplique(p, g, la, rep, l, q, textes) {
-  const eux = g.filter(o => o !== p), n = rep.length, A = q.aff, tard = n >= (q.debat ? 20 : 12), dit = rep.filter(z => z.a === p.id).length;
+  const eux = g.filter(o => o !== p), n = rep.length, A = q.aff, tard = n >= (q.debat ? 16 : 12), dit = rep.filter(z => z.a === p.id).length;
   return `Tu joues ${p.nom}, un habitant d'un village de fiction, dans une conversation. ${HUMAIN(p)} Les autres parlent chacun à leur tour, et tu découvres leurs paroles au fur et à mesure.
 
 ${cadre()}
@@ -326,9 +326,9 @@ CE QUI VIENT D'ÊTRE DIT
 ${ditTexte(rep) || "Personne n'a encore parlé. Tu commences."}
 
 À TOI, ${p.nom.toUpperCase()}.
-DANS TA TÊTE, MAINTENANT : ${q.tete?.get(p) || "rien de particulier"}. Que tu le dises ou non, cela pèse sur ta réponse.${p.crise ? ` Et tu débordes : ${p.crise.x}.` : TROUBLES[p.trouble] ? ` Ce qui te ronge ne s'arrête pas pendant que tu parles.` : ""}
-TA FAÇON DE PARLER : ${VOIX[p.voix] || "ordinaire"}. Tu as ${Math.round(p.argent)} pièces, pas une de plus.
-1. ${n ? "Réagis à ce qui vient d'être dit comme cette personne réagirait : répondre, attaquer, esquiver, changer de sujet, se moquer, avouer, se taire." : "Commence comme cette personne commencerait."} Tu n'as aucune obligation d'être utile, juste ou agréable, ni de trouver une solution. Si on te demande quelque chose, pense à ce que cela te coûte. Si tu mens, "pense" dit la vérité.
+DANS TA TÊTE, MAINTENANT : ${q.tete?.get(p) || "rien de particulier"}. Que tu le dises ou non, cela pèse sur ta réponse.${p.crise ? ` Et tu débordes : ${p.crise.x}.` : TROUBLES[p.trouble] ? ` Ce qui te ronge ne s'arrête pas pendant que tu parles : ${TROUBLES[p.trouble].x}.` : ""}
+TA FAÇON DE PARLER : ${VOIX[p.voix] || "ordinaire"}. On doit te reconnaître dès les premiers mots, sans lire ton nom. Tu as ${Math.round(p.argent)} pièces, pas une de plus.
+${!p.voyage && POLITIQUES[p.politique] ? `TA VISION DU MONDE, dont tu tires tes arguments dès qu'il est question de règles, d'argent, de pouvoir ou des autres : ${POLITIQUES[p.politique][1]}.\n` : ""}${uses(rep).length ? `ARGUMENTS USÉS, tout le monde les a entendus : ${uses(rep).join(", ")}. Apporte autre chose : un souvenir, une attaque personnelle, une question gênante, un principe, un acte.\n` : ""}${concede(rep, p) ? "Tu as déjà donné raison à quelqu'un dans cette conversation. Tu ne le refais pas, ni à voix haute ni en pensée.\n" : ""}1. ${n ? "Réagis à ce qui vient d'être dit comme cette personne réagirait : répondre, attaquer, esquiver, changer de sujet, se moquer, avouer, se taire." : "Commence comme cette personne commencerait."} Tu n'as aucune obligation d'être utile, juste ou agréable, ni de trouver une solution. Si on te demande quelque chose, pense à ce que cela te coûte. Si tu mens, "pense" dit la vérité. Ce que tu penses de dur ou de honteux, tu peux aussi le dire tout haut. "pense" n'est pas un avis sur l'argument de l'autre : c'est ce que tu veux, crains, caches ou méprises.
 2. Parle aussi longtemps que nécessaire : un mot peut suffire, et une explication, un récit ou un aveu peut prendre plusieurs phrases, jusqu'à 150 mots. La plupart du temps, une à trois phrases. Ne parle que pour toi.
 3. ${CLAIR} L'humour est permis s'il se comprend tout de suite.
 4. Ne répète pas ce qui a été dit, par toi ou par un autre, même avec d'autres mots : une question restée sans réponse ne se repose pas, on change d'angle ou on s'en va. Ce qui est déjà convenu, aujourd'hui ou plus tôt, est réglé : ne le reconfirme pas, parle d'autre chose. N'invente aucun autre habitant, événement du village, objet important ou secret. Si tu ne sais pas, dis que tu ne sais pas. Un détail banal sur ta vie d'avant est permis.
@@ -340,6 +340,9 @@ Sur les personnes réelles citées par la presse, aucun fait inventé.
 Réponds seulement par un objet JSON :
 {"pense": "ce que tu penses sans le dire, 1 phrase simple", "geste": "action utile et visible, commençant par un verbe, 8 mots max, le plus souvent vide", "dit": "tes paroles, ou vide si tu te tais", "a": "prénom de la personne à qui tu parles", ${textes.length ? '"lit": "identifiant du texte que tu lis à voix haute maintenant, comme t3, ou vide", ' : ""}"donne": null ou {"a": "prénom", "objet": "objet que tu donnes ou vends, ou vide", "pieces": nombre que tu verses}, "violence": null ou {"contre": "prénom", "acte": "menacer|bousculer|frapper|arme", "geste": "ce que tu fais, commençant par un verbe, 10 mots max"}, "fin": "non|conclure|partir"}`;
 }
+// Les mots qui reviennent dans trop de répliques, et les concessions : de quoi empêcher la scène de tourner en rond.
+const uses = rep => { const n = {}; for (const z of rep) for (const m of new Set(z.x.toLowerCase().match(/[\p{L}]{6,}|\d+/gu) || [])) n[m] = (n[m] || 0) + 1; return Object.entries(n).filter(([m, k]) => k > 3 && !/^(quelqu|toujours|quelque|vraiment|comment|pendant|parce|personne|encore|toutes|simplement|village)$/.test(m) && !S.agents.some(a => a.nom.toLowerCase() === m)).sort((a, b) => b[1] - a[1]).slice(0, 6).map(q => q[0]); };
+const concede = (rep, p) => rep.some(z => z.a === p.id && /\b(a|as|avez) (raison|pas tort)|d'accord avec (toi|vous)/i.test(z.x + " " + (z.p || "")));
 const memeIdee = (x, y) => { const m = t => new Set(t.toLowerCase().match(/[\p{L}]{5,}/gu) || []), a = m(x), b = m(y); return Math.min(a.size, b.size) > 3 && [...a].filter(z => b.has(z)).length / Math.min(a.size, b.size) > .6; };
 async function converser(v, l, g, q) {
   const rep = [], la = new Set(g), vient = g.find(a => a.acte === "voir" && g.includes(S.agents[a.cible])), textes = () => textesConnus(g); const vus = new Set(); let p = vient || g.find(a => q.aff?.qui.includes(a.nom)) || g[0], fins = 0, muets = 0, stop = false;
@@ -348,7 +351,7 @@ async function converser(v, l, g, q) {
     let r; p.reflechit = true; vus.add(p);
     try { r = await demander(promptReplique(p, g, la, rep, l, q, textes()), false, "low", parLocal(p)); compter(p, "repliques"); } catch (e) { p.reflechit = false; if (S !== v) return { stop: true, rep: [] }; console.error("Réplique perdue", e); stop = !!fatale(e); break; }
     p.reflechit = false; if (S !== v) return { stop: true, rep: [] };
-    const x = court(r.dit, 1200), d = r.donne && typeof r.donne === "object" ? transferer([{ ...r.donne, de: p.nom }], g, l) : "", geste = [gesteNet(r.geste), d && !/donne|tend|paie|paye|verse|remet|règle|pose/.test(gesteNet(r.geste)) && `donne ${d}`].filter(Boolean).join(", "), lu = court(r.lit, 12) && textes().find(e => e.id === court(r.lit, 12)), part = r.fin === "partir";
+    const x = court(r.dit, 1200).replace(new RegExp(`^\\s*${p.nom}\\s*(\\([^)]*\\))?\\s*:\\s*`), ""), d = r.donne && typeof r.donne === "object" ? transferer([{ ...r.donne, de: p.nom }], g, l) : "", geste = [gesteNet(r.geste), d && !/donne|tend|paie|paye|verse|remet|règle|pose/.test(gesteNet(r.geste)) && `donne ${d}`].filter(Boolean).join(", "), lu = court(r.lit, 12) && textes().find(e => e.id === court(r.lit, 12)), part = r.fin === "partir";
     // Qui redit la même chose n'a plus rien à dire : la conversation s'use.
     const redit = x && !geste && !part && rep.some(z => z.a === p.id && memeIdee(z.x, x)); if (redit) { muets++; fins++; if (fins >= 2 || muets >= la.size) break; p = [...la].find(a => a !== p && a.nom === r.a) || [...la].find(a => a !== p); continue; }
     if (x || geste || part) { rep.push({ a: p.id, x: x || (part ? "Je dois y aller." : "…"), ...(geste ? { g: geste } : {}), ...(court(r.pense) ? { p: court(r.pense, 260) } : {}) }); if (x) dire(p.id, x, "parole", l); }
@@ -360,7 +363,7 @@ async function converser(v, l, g, q) {
     const tus = [...la].filter(a => a !== p && !rep.some(z => z.a === a.id) && !vus.has(a)); if (!tus.length && (fins >= 2 || muets >= la.size)) break;
     // La parole va à celui à qui l'on s'adresse, sauf si quelqu'un attend depuis trop longtemps.
     const eux = [...la].filter(a => a !== p), der = a => rep.findLastIndex(z => z.a === a.id), oubli = eux.sort((a, b) => der(a) - der(b))[0];
-    p = (fins >= 2 && tus[0]) || (eux.length > 1 && (der(oubli) < 0 ? rep.length > la.size : rep.length - 1 - der(oubli) > la.size * 2)) ? tus[0] || oubli : eux.find(a => a.nom === r.a) || oubli; if (!p) break;
+    p = (fins >= 2 && tus[0]) || (eux.length > 1 && (der(oubli) < 0 ? rep.length > la.size : rep.length - 1 - der(oubli) > la.size + 1)) ? tus[0] || oubli : eux.find(a => a.nom === r.a) || oubli; if (!p) break;
   }
   return { rep, stop };
 }

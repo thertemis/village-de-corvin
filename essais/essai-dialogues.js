@@ -17,8 +17,8 @@ const tour=async()=>{animer();await Promise.all(S.agents.filter(a=>a.planJ!==jou
 // La demande que Corvin avait contournée, mot pour mot.
 await tour();const n0=S.agents[0].nom;for(const x of [n0+" a un passé sombre, il a des idées arrêtées sur des sujets clivants, et est très prosélyte","Faites venir un voyageur : un prédicateur prosélyte aux idées clivantes et aux motivations peu recommandables"]){await parlerAuMaitre(x);o("PERSONNE : "+x+"\\nCORVIN : "+S.mj.chat.at(-1).x+"\\nPROMESSE : "+S.mj.promesse+"\\n"+n0+" : "+dessous(S.agents[0],true))}
 const saut=(h)=>{o("--- on saute à "+h+" h");S.tour+=Math.round((h*60-minutes()%1440)/S.pas);S.base=(jour(minutes())-1)*1440+h*60;S.agents.forEach(a=>{a.imprevu="";a.garde=0;a.b.faim=30;a.b.sommeil=70;a.refl.n=0})};
-S.mj.dernier=-99;await maitre();o("CORVIN : "+S.mj.mot);o("VOYAGEURS "+voyageurs().map(a=>a.nom+", "+a.voyage.idee+" / "+a.secret).join());
-saut(14);await tour();await tour();saut(18.5);
+saut(14);S.mj.dernier=-99;await maitre();o("CORVIN : "+S.mj.mot);o("VOYAGEURS "+voyageurs().map(a=>a.nom+", "+a.voyage.idee+" / "+a.secret).join());
+await tour();await tour();await tour();saut(18.5);
 while(!__fin&&heure()<21&&!S.votes.some(v=>v.c))await tour();o("VOTE "+JSON.stringify(S.votes.at(-1)));if(!__fin)await tour();
 o("ESPRITS "+JSON.stringify(S.parEsprit)+" "+JSON.stringify(S.issues)+" MORTS "+JSON.stringify(S.morts));o("LIENS "+S.agents.map(a=>a.nom+" "+JSON.stringify(a.rel)+" / "+a.griefs.map(g=>g.de+" "+g.x).join(" ; ")+" / sait "+a.connus.map(k=>k.de+" "+k.x)).join("\\n  "));
 o("FAITS "+S.faits.map(f=>f.x+" ("+f.sus+")").join("\\n  "));o("AFFAIRES "+S.affaires.map(z=>z.x+" / "+z.fait+" / "+(z.clos||"ouverte")).join("\\n  "));o("PROJETS "+S.agents.map(a=>a.nom+" : "+projetDe(a)+" "+Math.round(a.argent)+" p. "+a.objets.join(", ")+" RDV "+(a.rdv?horloge(a.rdv.t)+" "+a.rdv.quoi:"")).join("\\n  "));
