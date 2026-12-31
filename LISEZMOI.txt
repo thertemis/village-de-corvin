@@ -29,9 +29,16 @@ Elle est ensuite relue, puis les faits, les promesses, les objets et les pièces
 Culture > Affaires montre ce qui est en suspens, Culture > Écrits garde le texte des lettres et des affiches lues.
 Une journée de village coûte plusieurs dollars d'équivalent. "Animation : calme" ou moins d'habitants la rendent plus légère.
 
-UN MODÈLE LOCAL POUR LES PETITES TÂCHES (facultatif)
+DES ADULTES, PAS UN CONTE
+Les habitants ont un passé, un regard faussé, parfois un trouble ou une dépendance, des opinions politiques et des secrets.
+Ils peuvent mentir, voler, se venger, se battre et, rarement, tuer. Le village peut juger et bannir quelqu'un.
+C'est une fiction pour adultes : leurs idées ne sont pas des faits, et aucune scène n'est sexuelle.
+L'Observatoire distingue ce qui a été semé au départ de ce qui est né tout seul.
+
+UN MODÈLE LOCAL (facultatif, conseillé)
 Réglages > Modèle local : un serveur compatible OpenAI sur votre ordinateur (Strata, LM Studio, Ollama...) peut faire
-les votes et les chroniques des heures sans toucher à votre forfait. S'il s'arrête, Claude prend le relais.
+penser et parler la moitié des habitants, ou tous, sans toucher à votre forfait. Si votre part de Claude est épuisée,
+il continue seul. S'il s'arrête, Claude prend le relais.
 Si ce serveur demande une clé, écrivez STRATA_API=votre clé dans un fichier .env à côté de "Lancer le village.bat".
 
 LES VOYAGEURS
@@ -47,7 +54,7 @@ et peuvent en tirer des opinions. Ce sont des personnages : leurs avis ne sont p
 PUBLIER SON VILLAGE (facultatif)
 Réglages > publication envoie votre village sur le site commun, où chacun peut le revoir :
 https://thertemis.github.io/village-de-corvin/
-Sont publics : le nom du village, votre signature, les dialogues, les pensées et les événements.
+Le contenu peut être violent. Sont publics : le nom du village, votre signature, les dialogues, les pensées et les événements.
 Restent chez vous : vos échanges avec Corvin, votre clé, vos flux personnels. Vous pouvez retirer le village à tout moment.
 
 Les parties sont enregistrées dans le dossier "donnees".

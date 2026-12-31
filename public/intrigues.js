@@ -9,8 +9,8 @@ const cadre = () => `LE CADRE, vrai pour tout le monde
 - Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire. La seule monnaie est la pièce.
 - Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un moment précis. Les jours n'ont pas de date ni de nom, seulement un numéro : on dit « ce soir », « demain à 10 heures » ou « jour 3 ».
 - Tout est à quelques minutes à pied. On peut s'écrire par téléphone.
-- La vie y est ordinaire et réaliste.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
-const CLAIR = "LANGUE : français courant d'aujourd'hui, correct et simple. Des phrases complètes, comprises à la première lecture par quelqu'un qui n'a rien suivi. On dit les choses concrètement : qui, quoi, où, pourquoi. Pas de métaphore, de proverbe, de sous-entendu, de formule à double sens ni de phrase de roman. Sans tirets longs. Tout public.";
+- La vie y est réaliste, donc parfois dure : solitude, argent, rancunes, désir, peur. Ni police ni juge sur place : le village se débrouille avec ce que chacun fait.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
+const CLAIR = "LANGUE : français courant d'aujourd'hui, correct et simple. Des phrases complètes, comprises à la première lecture par quelqu'un qui n'a rien suivi. On dit les choses concrètement : qui, quoi, où, pourquoi. Pas de métaphore, de proverbe, de sous-entendu, de formule à double sens ni de phrase de roman. Sans tirets longs. Si la personne parle mal, elle parle mal : familier, sec ou grossier, mais compréhensible.";
 
 // ---------- Portrait en mots, sans chiffres à interpréter ----------
 const temperament = a => Object.entries(TRAITS).map(([k, [bas, haut]]) => a.traits[k] >= 65 ? accord(haut, a.g) : a.traits[k] <= 35 ? accord(bas, a.g) : "").filter(Boolean).join(", ") || "sans excès";
@@ -55,7 +55,7 @@ function transferer(l, g, lieu) {
 }
 
 // Tours d'action : d'abord ceux qu'un rendez-vous ou un événement presse, puis les autres. Le premier change à chaque tour.
-const suivantAAgir = () => S.agents.filter(a => a.decide !== S.tour).sort((x, y) => { const p = a => a.rdv && a.rdv.t <= minutes() + S.pas ? 0 : a.imprevu ? 1 : 2, n = S.agents.length, o = a => (a.id - S.tour % n + n) % n; return p(x) - p(y) || o(x) - o(y); })[0];
+const suivantAAgir = () => S.agents.filter(a => a.decide !== S.tour && !a.mort).sort((x, y) => { const p = a => a.rdv && a.rdv.t <= minutes() + S.pas ? 0 : a.imprevu ? 1 : 2, n = S.agents.length, o = a => (a.id - S.tour % n + n) % n; return p(x) - p(y) || o(x) - o(y); })[0];
 // Ce que les autres viennent de faire ce tour-ci, et seulement ce que cette personne a pu voir.
 function vuCeTour(a) {
   return S.agents.filter(o => o !== a && o.decide === S.tour && o.acte !== "dormir").map(o => o.acte === "voir" && o.cible === a.id ? `${o.nom} vient te voir${o.lieu === a.lieu && o.avant !== a.lieu ? " et arrive ici" : ""}.` : o.avant === a.lieu && o.lieu !== a.lieu ? `${o.nom} vient de partir, direction : ${nomLieu(o.lieu)}.` : o.lieu === a.lieu && o.avant !== a.lieu ? `${o.nom} arrive ici (${acteDe(o).nom}).` : o.lieu === a.lieu ? `${o.nom} est toujours là (${acteDe(o).nom}).` : "").filter(Boolean).join(" ");
@@ -124,8 +124,8 @@ function garderEcrit(z, lecteurs) {
 // ---------- Rendez-vous : ce qui est convenu a vraiment lieu ----------
 function fixerRdv(r, g, aff) {
   const qui = g.filter(a => (Array.isArray(r?.qui) ? r.qui : []).includes(a.nom)), quoi = court(r?.quoi, 140); if (!quoi || qui.length < 2 || !LIEUX[r.lieu]) return;
-  let t = minuteDe(r.heure); if (t == null || t < minutes() + S.pas) t = S.base + S.pas; const h = LIEUX[r.lieu].h, hh = t / 60 % 24; if (h && !(hh >= h[0] && hh < h[1]) && !(hh + 24 < h[1])) return;
-  for (const a of qui) { a.rdv = { t, l: r.lieu, quoi, avec: qui.filter(o => o !== a).map(o => o.nom), aff: aff?.id || "" }; a.engagements.push({ t: Math.round(minutes()), x: `${quoi}, ${horloge(t)}, ${nomLieu(r.lieu)} (avec ${a.rdv.avec.join(" et ")})` }); if (a.engagements.length > 4) a.engagements.shift(); }
+  const J = jour(minutes()), dit = String(r.jour ?? ""), k = /demain/i.test(dit) ? J + 1 : +/\d+/.exec(dit)?.[0] || J; let t = minuteDe(r.heure); if (t != null && k > J && k <= J + 3) t += (k - J) * 1440; if (t == null || t < minutes() + S.pas) t = S.base + S.pas; const h = LIEUX[r.lieu].h, hh = t / 60 % 24; if (h && !(hh >= h[0] && hh < h[1]) && !(hh + 24 < h[1])) return;
+  for (const a of qui) { a.rdv = { t, l: r.lieu, quoi, avec: qui.filter(o => o !== a).map(o => o.nom), aff: aff?.id || "" }; a.engagements.push({ t: Math.round(minutes()), x: `${quoi}, ${jour(t) > J ? `jour ${jour(t)}, ` : ""}${horloge(t)}, ${nomLieu(r.lieu)} (avec ${a.rdv.avec.join(" et ")})` }); if (a.engagements.length > 4) a.engagements.shift(); }
 }
 // Vrai si le rendez-vous occupe l'habitant ce tour-ci.
 function tenirRdv(a) {

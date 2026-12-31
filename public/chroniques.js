@@ -17,7 +17,7 @@ async function chroniqueHeure(v, deb) {
   const forts = l.filter(e => (e.k === "discussion" && e.d) || (e.k === "evenement" && e.or !== "r")), poids = forts.reduce((s, e) => s + (e.tetes || e.k === "evenement" ? 2 : 1), 0);
   if (!forts.length && l.length < 3) return;
   const m = e => Math.max(0, Math.round(Temps.debut(e) - deb));
-  if (poids < 3 || Pont.budget?.eco) { const x = [...forts, ...l.filter(e => e.k === "activite")].slice(0, 4); const plans = forts.filter(e => e.d).slice(0, 4).map(e => ({ m: borne(m(e), 0, 58), d: 4, cible: e.l && LIEUX[e.l] ? e.l : "village", cadrage: "moyen", effet: "aucun", n: e.h || "" })); S.chroniques.h.push({ t: deb, h: court(forts[0]?.h, 80) || "Une heure tranquille", x: court(x.map(e => e.x).join(" "), 700), plans }); if (S.chroniques.h.length > 240) S.chroniques.h.shift(); return dispatchEvent(new CustomEvent("chronique", { detail: {} })); }
+  if (poids < 3 || eco()) { const x = [...forts, ...l.filter(e => e.k === "activite")].slice(0, 4); const plans = forts.filter(e => e.d).slice(0, 4).map(e => ({ m: borne(m(e), 0, 58), d: 4, cible: e.l && LIEUX[e.l] ? e.l : "village", cadrage: "moyen", effet: "aucun", n: e.h || "" })); S.chroniques.h.push({ t: deb, h: court(forts[0]?.h, 80) || "Une heure tranquille", x: court(x.map(e => e.x).join(" "), 700), plans }); if (S.chroniques.h.length > 240) S.chroniques.h.shift(); return dispatchEvent(new CustomEvent("chronique", { detail: {} })); }
   const p = `${PERSO_MJ}
 
 Une heure vient de s'écouler au village (jour ${jour(deb)}, de ${horloge(deb)} à ${horloge(deb + 60)}). Tu en fais une chronique, puis un petit film que le spectateur pourra revoir : tu choisis les moments, la caméra, les effets et ta narration.

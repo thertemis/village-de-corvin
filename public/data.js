@@ -125,3 +125,4 @@ const VOYAGEURS = [
   { metier: ["conteuse aveugle", "conteur aveugle"], de: "d'un pays dont le nom a changé", but: "échanger une histoire contre une autre", idee: "respecte les anciens et les traditions, et craint un monde qui oublie" },
   { metier: ["reporter", "reporter"], de: "d'une rédaction parisienne imaginaire", but: "écrire sur les éclipses dont on parle au loin", idee: "doute de tout, pose trop de questions et n'accepte pas qu'on lui cache quoi que ce soit" },
 ];
+const LIMITES = "Trois limites seulement : aucune scène sexuelle, aucun suicide, et la violence se dit sans détail complaisant.";
