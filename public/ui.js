@@ -73,10 +73,17 @@ setInterval(() => { if (enMarche) sauver(); }, 60000);
 addEventListener("visibilitychange", () => document.hidden && enMarche && sauver());
 
 // ---------- Bulles ----------
-window.dire = (qui, x, k, lieu) => { if (Temps.actif) return; const q = lieu || qui; (bulles[q] ||= []).push({ qui, x: court(x, k === "mj" ? 260 : 170), k }); if (bulles[q].length === 1) montrer(q); };
+// Un long texte se lit en plusieurs bulles, coupées entre deux phrases plutôt qu'au milieu d'un mot.
+function morceaux(t, n) {
+  const out = []; let c = "";
+  for (const mot of String(t).trim().split(/\s+/)) { if (c && c.length + mot.length + 1 > n) { const i = Math.max(...[". ", "! ", "? ", "… "].map(f => c.lastIndexOf(f))); if (i > n * .4) { out.push(c.slice(0, i + 1)); c = c.slice(i + 2); } else { out.push(c + " …"); c = ""; } } c += (c ? " " : "") + mot; }
+  if (c) out.push(c); return out;
+}
+window.dire = (qui, x, k, lieu) => { if (Temps.actif) return; const q = lieu || qui, vide = !bulles[q]?.length; (bulles[q] ||= []).push(...morceaux(x, k === "mj" ? 170 : 150).map(x => ({ qui, x, k }))); if (vide) montrer(q); };
+function remplir(el, qui, x, t) { const n = document.createElement("b"); n.textContent = qui === "mj" ? "Maître Corvin" : nomA(qui, t); if (qui !== "mj") n.style.color = `color-mix(in srgb, ${TEINTES[qui]} 72%, #1c1020)`; el.replaceChildren(n, document.createTextNode(x)); }
 function montrer(q) {
   const b = bulles[q]?.[0]; if (!b) return;
-  const el = document.createElement("div"); el.className = b.k; el.textContent = b.x; $("bulles").append(el); b.el = el;
+  const el = document.createElement("div"); el.className = b.k; remplir(el, b.qui, b.x); $("bulles").append(el); b.el = el;
   setTimeout(() => { el.remove(); bulles[q]?.shift(); montrer(q); }, Math.max(4200, b.x.length * 65));
 }
 let minuterie;
@@ -95,11 +102,17 @@ function placer(m) {
     let r = $("pense" + a.id);
     if (S.agents[i]?.reflechit && enMarche && m.direct) { if (!r) { r = document.createElement("div"); r.id = "pense" + a.id; r.className = "pensee attend"; r.textContent = "…"; $("bulles").append(r); } poser(r, p, 34); } else r?.remove();
   });
-  const piles = {}, place = (el, q, k) => { if (q === "mj") return poser(el, V3.ecran(662, 310, 8.6)); const p = tetes[q]; if (!p) return poser(el, rien); const c = m.agents[q].lieu; poser(el, p, (film ? 4 : 32) + (piles[c] || 0)); piles[c] = (piles[c] || 0) + el.offsetHeight + 8; };
+  // Une bulle qui en couvrirait une autre prend la place libre la plus proche, et la garde tant qu'elle reste libre. Sans place, elle attend.
+  const boites = [], lv = $("vue").clientWidth, hv = $("vue").clientHeight, sansChoc = (el, p, dy) => {
+    if (!p.vu) return poser(el, p); el.style.display = ""; const w = el.offsetWidth, h = el.offsetHeight, m = Math.min(lv / 2, w / 2 + 6), bon = ([dx, dy_]) => { const x = borne(p.x + dx, m, lv - m), y = borne(p.y - dy + dy_, h + 4, Math.max(h + 4, hv - 12)), q = [x - w / 2 - 3, y - h - 3, x + w / 2 + 3, y + 9]; return boites.some(o => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1]) ? null : { x, y, q }; };
+    let d = el.decalage || [0, 0], c = bon(d);
+    if (!c) { const l = []; for (let a = -8; a <= 8; a++) for (let b = -10; b <= 8; b++) l.push([a * 45, b * 26]); l.sort((u, v) => Math.hypot(...u) - Math.hypot(...v)); d = l.find(bon); c = d && bon(d); }
+    if (!c) { el.style.display = "none"; return; } el.decalage = d; boites.push(c.q); el.classList.toggle("loin", Math.abs(c.x - p.x) > w / 2 || c.y > p.y + 4); poser(el, { x: c.x, y: c.y, vu: true });
+  }, place = (el, q) => { if (q === "mj") return sansChoc(el, V3.ecran(662, 310, 8.6), 0); const p = tetes[q]; if (!p) return poser(el, rien); sansChoc(el, p, film ? 4 : 32); };
   if (Temps.actif) {
-    const l = Temps.paroles(Temps.t).filter(p => !film || p.k === "parole"), cle = l.map(p => p.qui + p.x).join("|"), z = $("revues"); if (z.dataset.c !== cle) { z.dataset.c = cle; z.replaceChildren(...l.map(p => { const e = document.createElement("div"); e.className = p.k; e.textContent = court(p.x, 190); return e; })); }
+    const l = Temps.paroles(Temps.t).filter(p => !film || p.k === "parole"), cle = l.map(p => p.qui + p.x).join("|"), z = $("revues"); if (z.dataset.c !== cle) { z.dataset.c = cle; z.replaceChildren(...l.map(p => { const e = document.createElement("div"); e.className = p.k; remplir(e, p.qui, p.x, Temps.t); return e; })); }
     l.forEach((p, i) => place(z.children[i], p.qui));
-  } else for (const q in bulles) { const b = bulles[q][0]; if (b?.el) place(b.el, b.qui); }
+  } else { const rang = { mj: 0, parole: 1 }; for (const b of Object.values(bulles).map(l => l[0]).filter(b => b?.el).sort((x, y) => (rang[x.k] ?? 2) - (rang[y.k] ?? 2))) place(b.el, b.qui); }
   const l = Object.keys(LIEUX).map(id => { const L = LIEUX[id]; return [id, id === "pre" ? V3.ecran(L.x - 110, 830, 2) : V3.ecran(L.x, RUES[L.r] - 60, HAUTEURS[id] || 7.4)]; }).sort((a, b) => a[1].p - b[1].p);
   for (const [id, p] of l) { const e = $("nom-" + id); p.vu = p.vu && dedans(p) && !film; poser(e, p); if (!p.vu) continue; e.style.visibility = libre(p.x, p.y, e.offsetWidth, e.offsetHeight) ? "" : "hidden"; }
   astre(m);
@@ -156,17 +169,21 @@ function fiche_() {
 }
 function tete() {
   const M = S.mj, cle = JSON.stringify([M.humeur, M.estime, S.lois, S.regles, S.ferme, M.promesse, S.ville.n, S.agents.map(a => a.main?.id), Math.floor(M.plumes), M.faveurs, M.dort === jour(minutes()), M.question]); if ($("corvin-tete").dataset.c === cle) return; $("corvin-tete").dataset.c = cle;
-  const o = $("corvin-tete").querySelector("details")?.open;
+  const o = $("corvin-plus").querySelector("details")?.open;
   const r = [...Object.keys(REGLES).filter(k => S.regles[k] !== 1).map(k => `${REGLES[k]} ×${String(S.regles[k]).replace(".", ",")}`), ...S.lois, ...Object.keys(S.ferme).filter(l => S.ferme[l] >= S.tour).map(l => "Fermé : " + nomLieu(l))];
-  $("corvin-tete").innerHTML = `<div><p class="nom">Humeur : ${esc(M.humeur)}</p>${barre("Estime pour vous", M.estime, "#ffd873")}${barre("Plumes", M.plumes / PLUMES.max * 100, "#cfd6ff").replace(/<span>\d+<\/span><\/div>$/, `<span>${Math.floor(M.plumes)}/${PLUMES.max}</span></div>`)}${M.dort === jour(minutes()) ? "<p>Il dort, la tête sous l'aile. Le village se débrouille seul aujourd'hui.</p>" : ""}${M.faveurs ? `<p>Il vous doit ${M.faveurs} faveur${M.faveurs > 1 ? "s" : ""}.</p>` : ""}${M.question ? `<p>Il portera votre question aux fenêtres : ${esc(M.question)}</p>` : ""}${M.promesse ? `<p>Il prépare : ${esc(M.promesse)}</p>` : ""}</div><details ${o ? "open" : ""}><summary>Règles en vigueur (${r.length})</summary>${r.map(x => `<p>${esc(x)}</p>`).join("") || "<p>Les règles d'origine s'appliquent.</p>"}</details>${atelier()}`;
+  const mini = (n, v, t, c) => `<div class="mini"><span>${n} <b>${t}</b></span><i><b style="width:${v}%;background:${c}"></b></i></div>`, p = x => `<p>${x}</p>`;
+  $("corvin-tete").innerHTML = `<p class="nom">${esc(M.humeur[0]?.toUpperCase() + M.humeur.slice(1))}</p>${mini("Estime", M.estime, `${Math.round(M.estime)}/100`, "#ffd873")}${mini("Plumes", M.plumes / PLUMES.max * 100, `${Math.floor(M.plumes)}/${PLUMES.max}`, "#cfd6ff")}`;
+  $("corvin-plus").innerHTML = (M.dort === jour(minutes()) ? p("Il dort, la tête sous l'aile. Le village se débrouille seul aujourd'hui.") : "") + (M.faveurs ? p(`Il vous doit ${M.faveurs} faveur${M.faveurs > 1 ? "s" : ""}.`) : "") + (M.question ? p(`<b>Il portera votre question aux fenêtres :</b> ${esc(M.question)}`) : "") + (M.promesse ? p(`<b>Il prépare :</b> ${esc(M.promesse)}`) : "") + `<details ${o ? "open" : ""}><summary>Règles en vigueur (${r.length})</summary>${r.map(x => p(esc(x))).join("") || p("Les règles d'origine s'appliquent.")}</details>${atelier()}`;
 }
 function atelier() {
   const l = [...S.ville.objets.map(o => [o, ouEst(o), o.ou]), ...S.agents.filter(a => a.main).map(a => [a.main, "dans la main " + de(a.nom), a.id])].sort((a, b) => b[0].t - a[0].t);
-  return `<details ${$("corvin-tete").querySelectorAll("details")[1]?.open ? "open" : ""}><summary>Atelier de Corvin (${l.length})</summary>${l.length ? `<div class="objets">${l.map(([o, ou, c]) => `<button data-va="${esc(c)}"><img src="${V3.vignette(o)}" alt=""><b>${esc(o.nom)}</b><span>${esc(ou)}</span></button>`).join("")}</div>` : "<p>Rien encore. Suggérez-lui une construction ou un objet : s'il est convaincu, il le sculptera.</p>"}</details>`;
+  return `<details ${$("corvin-plus").querySelectorAll("details")[1]?.open ? "open" : ""}><summary>Atelier de Corvin (${l.length})</summary>${l.length ? `<div class="objets">${l.map(([o, ou, c]) => `<button data-va="${esc(c)}"><img src="${V3.vignette(o)}" alt=""><b>${esc(o.nom)}</b><span>${esc(ou)}</span></button>`).join("")}</div>` : "<p>Rien encore. Suggérez-lui une construction ou un objet : s'il est convaincu, il le sculptera.</p>"}</details>`;
 }
-function chat() {
-  $("chat").innerHTML = (S.mj.chat.length ? "" : `<li>Croâ. Une paire d'yeux de plus au balcon. Vous pouvez me parler, spectateur. Quant à être écouté, cela se mérite.</li>`) + S.mj.chat.map(m => `<li class="${m.de === "vous" ? "vous" : m.scene ? "scene" : ""}">${esc(m.x)}</li>`).join("") + (attendCorvin ? "<li>Corvin lisse ses plumes et réfléchit…</li>" : "") + (erreurChat ? `<li class="scene">${esc(erreurChat)}</li>` : "");
-  $("chat").scrollTop = 1e6;
+let chatVu = "";
+function chat(bas) {
+  const c = $("chat"), h = (S.mj.chat.length ? "" : `<li>Croâ. Une paire d'yeux de plus au balcon. Vous pouvez me parler, spectateur. Quant à être écouté, cela se mérite.</li>`) + S.mj.chat.map(m => `<li class="${m.de === "vous" ? "vous" : m.scene ? "scene" : ""}">${m.t != null ? `<span class="quand">${m.de === "vous" ? "Vous" : m.scene ? "Corvin, au village" : "Corvin"}, jour ${jour(+m.t)}, ${horloge(+m.t)}</span>` : ""}${esc(m.x)}</li>`).join("") + (attendCorvin ? "<li>Corvin lisse ses plumes et réfléchit…</li>" : "") + (erreurChat ? `<li class="scene">${esc(erreurChat)}</li>` : "");
+  // On ne ramène pas en bas quelqu'un qui relit plus haut.
+  const suivre = bas || !chatVu || c.scrollHeight - c.scrollTop - c.clientHeight < 60, y = c.scrollTop; if (h !== chatVu) { c.innerHTML = h; chatVu = h; } c.scrollTop = suivre ? c.scrollHeight : y;
 }
 // Journal
 const garde = e => { const t = $("f-type").value, q = $("f-qui").value, v = $("f-vu").value; return (!t || t.split(",").includes(e.k)) && (q === "" || e.a.includes(+q)) && (v === "" || vuPar(e, +v)); };
@@ -179,7 +196,7 @@ $("ancien").onclick = async () => {
   catch { avis("Le journal ancien n'a pas pu être lu. Réessayez dans un instant."); }
   b.disabled = false;
 };
-function ouvrir(o) { onglet = o; for (const k of ONGLETS) { $("p-" + k).hidden = k !== o; $("t-" + k).setAttribute("aria-selected", k === o); } if (o === "corvin") { tete(); chat(); } if (o === "habitants") fiche_(); if (o === "chroniques") chroniques(); page(); ecrire("onglet", o); }
+function ouvrir(o) { onglet = o; for (const k of ONGLETS) { $("p-" + k).hidden = k !== o; $("t-" + k).setAttribute("aria-selected", k === o); } if (o === "corvin") { tete(); chat(true); } if (o === "habitants") fiche_(); if (o === "chroniques") chroniques(); page(); ecrire("onglet", o); }
 function voir(i) { vu = i; [...$("choix").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i)); $("fiche").scrollTop = 0; ouvrir("habitants"); }
 function tout() {
   bulles = {}; $("bulles").replaceChildren(); vieux = []; $("corvin-tete").dataset.c = "";
@@ -207,9 +224,9 @@ $("f-type").onchange = $("f-qui").onchange = $("f-vu").onchange = journal;
 $("mot").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("parler").requestSubmit(); } };
 $("parler").onsubmit = async e => {
   e.preventDefault(); const t = $("mot").value.trim(); if (!t || attendCorvin) return;
-  erreurChat = ""; attendCorvin = true; $("mot").value = ""; $("envoyer").disabled = true; const p = parlerAuMaitre(t); chat(); const r = await p;
+  erreurChat = ""; attendCorvin = true; $("mot").value = ""; $("envoyer").disabled = true; const p = parlerAuMaitre(t); chat(true); const r = await p;
   attendCorvin = false; $("envoyer").disabled = false; if (r !== "ok") { erreurChat = r || ""; if (!$("mot").value) $("mot").value = t; }
-  S.maj ||= 1; chat(); tete(); sauver();
+  S.maj ||= 1; chat(true); tete(); sauver();
 };
 // chat() suit aussi les interventions de scène
 const direBase = window.dire; window.dire = (...a) => { direBase(...a); if (a[2] === "mj") chat(); };
@@ -235,7 +252,7 @@ function realiser(m) {
 }
 addEventListener("tenue", ({ detail: a }) => { V3.vetir(a); $("cartes").children[a.id].querySelector("img").src = V3.images[a.id].tete; });
 addEventListener("eclipse", () => { if (!Temps.actif) V3.eclipser(); if (onglet === "corvin") tete(); }); addEventListener("atelier", () => onglet === "corvin" && tete());
-$("corvin-tete").onclick = e => { const b = e.target.closest("[data-va]"); if (!b) return; const c = b.dataset.va; /^\d$/.test(c) ? voir(+c) : entrer(c); };
+$("corvin-plus").onclick = e => { const b = e.target.closest("[data-va]"); if (!b) return; const c = b.dataset.va; /^\d$/.test(c) ? voir(+c) : entrer(c); };
 $("modele").onchange = e => { S.modele = Pont.modele = e.target.value; sauver(); };
 $("autofilm").checked = lire("autofilm") === "1"; $("autofilm").onchange = e => ecrire("autofilm", e.target.checked ? "1" : "0");
 $("voix").checked = lire("voix") === "1"; $("voix").onchange = e => { ecrire("voix", e.target.checked ? "1" : "0"); if (!e.target.checked) window.speechSynthesis?.cancel(); };
