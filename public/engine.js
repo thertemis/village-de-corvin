@@ -182,7 +182,7 @@ function choixPossibles(a, journee) {
     }
   }
   for (const o of S.ville.objets) { const e = EMPLACEMENTS[o.ou], l = e ? e.l : LIEUX[o.ou] ? o.ou : null; const c = o.auteur === a.nom ? 0 : o.prix || 0; if (o.usage && l && (o.usure || 0) < 100 && (journee || ouvert(l) && c <= a.argent)) out.push({ k: "objet", o: o.id, l, c, txt: `${o.usage} : ${o.nom} (${nomLieu(l)})${c ? `, ${c} pièces pour ${o.auteur}` : ""}` }); }
-  for (const o of S.agents) if (o !== a && (journee || o.acte !== "dormir")) out.push({ k: "voir", qui: o.id, l: o.lieu, c: 0, txt: !journee && o.lieu === a.lieu ? `parler avec ${o.nom}, qui est ici` : `aller trouver ${o.nom}, où qu'il ou elle soit` });
+  for (const o of S.agents) if (o !== a && (journee || o.acte !== "dormir" && !(a.fils[o.id] && minutes() - a.fils[o.id].t < 45))) out.push({ k: "voir", qui: o.id, l: o.lieu, c: 0, txt: !journee && o.lieu === a.lieu ? `parler avec ${o.nom}, qui est ici` : `aller trouver ${o.nom}, où qu'il ou elle soit` });
   if (S.fete && (journee || feteEnCours())) out.push({ k: "fete", l: S.fete.l, c: 0, txt: `participer à la fête « ${S.fete.nom} » (${nomLieu(S.fete.l)}, ${horloge(S.fete.t)})` });
   return out;
 }

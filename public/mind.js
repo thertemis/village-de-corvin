@@ -93,14 +93,14 @@ ${listeOp(op)}
 
 MOMENTS OÙ L'ON SE CROISE (libre à toi) : marché sur la place vers 10:00, déjeuner au ${nomLieu("echoppe")} vers 12:30, promenade au parc vers 17:00, un verre au ${nomLieu("bar")} vers 19:00.
 
-Donne-toi d'abord un projet : une chose concrète, réaliste dans ce village, qui prend plusieurs jours et pour laquelle tu auras besoin des autres (leur accord, leur aide, leur argent ou leur place). Il découle de ton envie profonde et de ton métier. ${a.projet?.but ? "Garde celui que tu as déjà, fais-le avancer, et n'en change que pour une vraie raison." : ""}
-Compose ensuite ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 8 à 12 étapes logiques, une étape dure jusqu'à la suivante. Tu tiens ton lieu de travail une bonne partie de la journée, tu manges deux ou trois fois, tu dors la nuit, et deux ou trois étapes servent ton projet, par exemple aller trouver la personne qui peut t'aider. Rien ne t'oblige à être d'accord avec les autres.
+Donne-toi d'abord un projet : une chose concrète, réaliste dans ce village, qui prend deux à cinq jours et pour laquelle tu auras besoin des autres (leur accord, leur aide, leur argent ou leur place). Il découle de ton envie profonde et de ton métier. ${a.projet?.but ? "Garde celui que tu as déjà, fais-le avancer, et n'en change que pour une vraie raison." : ""}
+Compose ensuite ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 8 à 12 étapes logiques, une étape dure jusqu'à la suivante. Tu tiens ton lieu de travail une bonne partie de la journée, tu manges deux ou trois fois, tu dors la nuit, et deux ou trois étapes servent ton projet, par exemple aller trouver la personne qui peut t'aider. Ton penchant compte : si le projet d'un autre va contre lui, tu t'y opposes ou tu négocies.
 ${inventerRegles(a)}
 ${premier ? 'Compose aussi la tenue qui te ressemble : le champ "tenue" est obligatoire.' : "Change de tenue seulement si tu en as envie."}
 ${CLAIR} Tes pensées sont à la première personne. Sur les personnes réelles citées par la presse, n'invente ni faits ni propos.
 
 Réponds seulement par un objet JSON :
-{${premier ? "" : '"reve": "le rêve de cette nuit, tissé de ce que tu as vécu, 1 à 2 phrases", "marquant": "ce que tu garderas de la journée d\'hier, 1 phrase factuelle", "conviction": "ce que tu en conclus sur toi, les autres ou le monde, 1 phrase" ou null, '}${art.length ? '"lecture": [{"n": numéro de l\'article, "retient": "ce que tu en retiens, avec tes mots, 1 phrase", "avis": "ta réaction, 1 phrase"}], "abonnement": "nom du journal que tu veux recevoir", ' : ""}"emotion": "1 à 3 mots", "projet": {"but": "ce que tu veux réussir, 1 phrase", "etape": "la prochaine chose à faire", "obstacle": "ce qui te manque, ou qui"}, "priorites": ["3 priorités courtes"], "strategie": "1 phrase", "pensee": "ce que tu te dis ce matin, 1 à 2 phrases", "programme": [{"h": "HH:MM", "id": "identifiant exact de l'activité, comme travailler@bar ou voir:Prénom", "quoi": "ce que tu fais, à la 3e personne du présent, sans ton prénom, comme : prépare la salle avant l'ouverture. 12 mots max", "infraction": numéro de la loi que tu enfreins sciemment ou null}], "intention": "ce que tu cherches aujourd'hui, 1 phrase", "message": {"a": "prénom", "texte": "..."} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${CHANGER_TENUE()} ou null}`;
+{${premier ? "" : '"reve": "le rêve de cette nuit, tissé de ce que tu as vécu, 1 à 2 phrases", "marquant": "ce que tu garderas de la journée d\'hier, 1 phrase factuelle", "conviction": "ce que tu en conclus sur toi, les autres ou le monde, 1 phrase" ou null, '}${art.length ? '"lecture": [{"n": numéro de l\'article, "retient": "ce que tu en retiens, avec tes mots, 1 phrase", "avis": "ta réaction, 1 phrase"}], "abonnement": "nom du journal que tu veux recevoir", ' : ""}"emotion": "1 à 3 mots", "projet": {"but": "ce que tu veux réussir, 1 phrase, commençant par un verbe à l'infinitif", "etape": "la prochaine chose à faire", "obstacle": "ce qui te manque, ou qui"}, "priorites": ["3 priorités courtes"], "strategie": "1 phrase", "pensee": "ce que tu te dis ce matin, 1 à 2 phrases", "programme": [{"h": "HH:MM", "id": "identifiant exact de l'activité, comme travailler@bar ou voir:Prénom", "quoi": "ce que tu fais, à la 3e personne du présent, sans ton prénom, comme : prépare la salle avant l'ouverture. 12 mots max", "infraction": numéro de la loi que tu enfreins sciemment ou null}], "intention": "ce que tu cherches aujourd'hui, 1 phrase", "message": {"a": "prénom", "texte": "..."} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${CHANGER_TENUE()} ou null}`;
 }
 function promptDecision(a, op) {
   const etape = a.plan.filter(p => p.t > minutes()).slice(0, 6), la = presents(a.lieu).filter(o => o !== a).map(o => o.nom), vieux = rappel(a, `${la.join(" ")} ${a.imprevu} ${a.messages.map(q => q.x).join(" ")} ${a.intention}`);
@@ -168,7 +168,7 @@ function initiatives(a, r) {
 }
 function humeur(a, r) {
   a.emotion = court(r.emotion, 40) || a.emotion; a.strategie = court(r.strategie, 220) || a.strategie; a.intention = court(r.intention, 220) || a.intention;
-  if (court(r.projet?.but)) a.projet = { but: net(r.projet.but), etape: net(r.projet.etape), obstacle: net(r.projet.obstacle) };
+  if (court(r.projet?.but)) { const f = x => court(x, 220).replace(/[.\s]+$/, ""); a.projet = { but: f(r.projet.but), etape: f(r.projet.etape), obstacle: f(r.projet.obstacle) }; }
   if (Array.isArray(r.priorites)) a.priorites = r.priorites.slice(0, 3).map(p => court(p, 90)).filter(Boolean);
 }
 async function reveil(a) {
@@ -296,6 +296,8 @@ Lois : ${loisTexte()}
 
 AVEC TOI
 ${eux.map(o => { const f = p.fils[o.id]; return `- ${o.nom}, ${o.metier}, ${o.age} ans${la.has(o) ? "" : " (vient de partir)"} : ${f ? `${f.st ? f.st + ", " : ""}${lien(p.rel[o.id])}. Vous vous ${f.tu ? "tutoyez" : "vouvoyez"}. Où vous en étiez : ${f.x}` : "vous ne vous êtes encore jamais parlé. Vous vous vouvoyez."}`; }).join("\n")}
+Tous ceux qui sont là entendent tout ce qui se dit : ne parle pas d'une personne présente comme si elle était absente, adresse-toi à elle.
+À voir au village : ${objetsTexte()}
 
 TES DERNIÈRES CONVERSATIONS
 ${conversationsDe([p], 2)}
@@ -310,7 +312,7 @@ CE QUI VIENT D'ÊTRE DIT
 ${ditTexte(rep) || "Personne n'a encore parlé. Tu commences."}
 
 À TOI, ${p.nom.toUpperCase()}.
-1. ${n ? "Réponds d'abord à ce qui vient d'être dit, puis fais avancer la conversation : une question utile, une information, une condition, un refus motivé, une décision." : "Salue si besoin, puis dis simplement ce qui t'amène ou ce qui te préoccupe."} Tu n'as pas à être arrangeant. Avant d'accepter une demande, pense à ce qu'elle te coûte en temps, en argent ou en convictions : tu acceptes si tu y trouves ton compte ou si tu en as envie, sinon tu refuses, tu discutes le prix ou tu poses une condition, et tu dis pourquoi. Si l'autre te contredit, défends ton point de vue avant de céder. Un désaccord peut rester ouvert.
+1. ${n ? "Réponds d'abord à ce qui vient d'être dit, puis fais avancer la conversation : une question utile, une information, une condition, un refus motivé, une décision." : "Salue si besoin, puis dis simplement ce qui t'amène ou ce qui te préoccupe."} Tu n'as pas à être arrangeant. Avant d'accepter une demande, pense à ce qu'elle te coûte en temps, en argent ou en convictions : tu acceptes si tu y trouves ton compte ou si tu en as envie, sinon tu refuses, tu discutes le prix ou tu poses une condition, et tu dis pourquoi. Si l'autre te contredit, défends ton point de vue avant de céder. Un désaccord peut rester ouvert. On ne parle pas que d'organisation : tu peux aussi dire pourquoi tu es venu vivre ici, ce qui t'inquiète, ou demander à l'autre ce qu'il en est pour lui.
 2. Parle aussi longtemps que nécessaire : un mot peut suffire, et une explication, un récit ou un aveu peut prendre plusieurs phrases, jusqu'à 150 mots. La plupart du temps, une à trois phrases. Ne parle que pour toi.
 3. ${CLAIR} L'humour est permis s'il se comprend tout de suite.
 4. Ne répète pas ce qui a été dit, par toi ou par un autre. N'invente aucun autre habitant, événement du village, objet important ou secret. Si tu ne sais pas, dis que tu ne sais pas. Un détail banal sur ta vie d'avant est permis.
@@ -376,6 +378,7 @@ ${base}
 LA CONVERSATION (${nomLieu(l)}, ${quand()})
 Pourquoi : ${q.motif?.() || "ils se croisent."}
 ${ditTexte(tours.rep)}
+Affaires déjà ouvertes au village, à reprendre par leur identifiant au lieu d'en ouvrir une semblable : ${ouvertes().map(affaireTexte).join(" ; ") || "aucune"}
 ${A ? `Affaire en cours : ${affaireTexte(A)}${A.secret ? ` La vérité : ${A.secret}` : ""}` : ""}
 
 1. RELECTURE. Cherche, réplique par réplique : une phrase obscure ou imagée ; une faute de français ou une tournure qu'on ne dirait pas ; une réponse sans rapport avec ce qui précède ; une contradiction avec les faits, l'heure, le cadre ou les conversations passées ; quelqu'un qui sait ce qu'il ne peut pas savoir ; un habitant ou un événement inventé ; une répétition. Corrige seulement ce qui pose problème, en gardant le sens, la voix et la longueur. Supprime une réplique inutile si les voisines s'enchaînent sans elle. Une conversation claire ne demande aucune correction.

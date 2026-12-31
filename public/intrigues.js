@@ -7,7 +7,7 @@ const cadre = () => `LE CADRE, vrai pour tout le monde
 - Le village a rouvert le matin du jour 1, à 7:30. Personne n'y était venu avant et personne ne s'était jamais vu. Nous sommes le jour ${jour(minutes())}${jour(minutes()) === 1 ? ", c'est donc le premier jour : il n'y a pas d'« hier » au village, ni d'habitudes, ni de vieux souvenirs communs" : ""}.
 - Quelques clients, patients et élèves viennent des hameaux voisins. Ce sont des figurants sans nom, peu nombreux, qui ne jouent aucun rôle. Une camionnette livre les commerces à l'aube.
 - Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire.
-- Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un jour et une heure précis.
+- Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un moment précis. Les jours n'ont pas de date ni de nom, seulement un numéro : on dit « ce soir », « demain à 10 heures » ou « jour 3 ».
 - Tout est à quelques minutes à pied. On peut s'écrire par téléphone.
 - La vie y est ordinaire et réaliste.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
 const CLAIR = "LANGUE : français courant d'aujourd'hui, correct et simple. Des phrases complètes, comprises à la première lecture par quelqu'un qui n'a rien suivi. On dit les choses concrètement : qui, quoi, où, pourquoi. Pas de métaphore, de proverbe, de sous-entendu, de formule à double sens ni de phrase de roman. Sans tirets longs. Tout public.";
@@ -19,7 +19,11 @@ const besoinsDe = a => { const n = { faim: "a faim", sommeil: a.g ? "est fatigu�
 const portrait = a => `${a.nom}, ${a.age} ans, ${a.g ? "homme" : "femme"}, ${a.metier}. Caractère : ${temperament(a)}. Projet : ${projetDe(a)} État : ${besoinsDe(a)}, humeur : ${a.emotion}.${a.maladie ? ` Malade : ${a.maladie.nom}.` : ""} Possède : ${Math.round(a.argent)} pièces${a.objets.length ? ", " + a.objets.join(", ") : ""}.${a.voyage ? ` De passage jusqu'au matin du jour ${a.voyage.fin}, vient ${a.voyage.de}, pour ${a.voyage.but}. Ses idées : ${a.voyage.idee}.` : ""}`;
 
 // ---------- Ce qu'un habitant fait, dit en vrai français ----------
-const net = (t, a) => { let x = court(t, 140).replace(/[.\s]+$/, ""); if (a && x.toLowerCase().startsWith(a.nom.toLowerCase() + " ")) x = x.slice(a.nom.length + 1); x = x.replace(/^(il|elle)\s+/i, ""); return x && x[0].toLowerCase() + x.slice(1); };
+const TROISIEME = { "écris": "écrit", rejoins: "rejoint", vais: "va", prends: "prend", finis: "finit", lis: "lit", sors: "sort", pars: "part", mets: "met", fais: "fait", dis: "dit", attends: "attend", reviens: "revient", viens: "vient", sers: "sert", ouvres: "ouvre", tiens: "tient", vends: "vend", reprends: "reprend" };
+const net = (t, a) => { let x = court(t, 140).replace(/[.\s]+$/, ""); if (a && x.toLowerCase().startsWith(a.nom.toLowerCase() + " ")) x = x.slice(a.nom.length + 1);   x = x.replace(/^(il|elle)\s+/i, "");
+  // Le modèle écrit parfois « écris » ou « mon » dans une phrase à la 3e personne.
+  x = x.replace(/^(\S+)/, m => TROISIEME[m.toLowerCase()] || m).replace(/(^|\s)(me|mon|ma|mes)(?=\s)/g, (m, e, k) => e + { me: "se", mon: "son", ma: "sa", mes: "ses" }[k]).replace(/(^|\s)m'(?=\S)/g, "$1s'");
+  return x && x[0].toLowerCase() + x.slice(1); };
 const faitQuoi = a => net(a.detail, a) || (a.acte === "voir" ? `va voir ${S.agents[a.cible]?.nom || "quelqu'un"}` : a.acte === "visite" ? `rend visite à ${logent(a.lieu).map(o => o.nom).join(" et ") || "un voisin"}` : acteDe(a).nom);
 
 // ---------- Registre des faits : ce qui est établi, quand, et qui le sait ----------
