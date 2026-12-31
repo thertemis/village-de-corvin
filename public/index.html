@@ -16,7 +16,7 @@
   <div class="cmd">
     <button id="jouer" class="fort" disabled>Lancer</button>
     <button id="sauter" disabled>Tour suivant</button>
-    <button id="reglages" aria-expanded="false" aria-controls="options">Réglages</button>
+    <button id="mes">Mes villages</button><button id="reglages" aria-expanded="false" aria-controls="options">Réglages</button>
   </div>
 </header>
 <div id="options" hidden>
@@ -35,9 +35,10 @@
   <fieldset><legend>Rythme et films</legend>
     <label for="rythme">Minutes réelles par heure de village <input id="rythme" type="number" min="1" max="60" step="1"></label>
     <p id="aide-rythme" class="aide"></p>
+    <label for="animation">Animation du village <select id="animation"><option value="0">Calme : les habitants suivent leur journée</option><option value="1">Vivante : rencontres et imprévus réguliers</option><option value="2">Trépidante : consomme bien plus</option></select></label>
     <label for="autofilm"><input type="checkbox" id="autofilm"> Jouer les films de Corvin dès qu'ils sont prêts</label>
     <label for="voix"><input type="checkbox" id="voix"> Narration à voix haute</label>
-    <button id="neuf">Fonder un nouveau village</button>
+    <button id="journaux" type="button">Changer les journaux et flux RSS</button>
   </fieldset>
   <fieldset><legend>Site commun</legend>
     <form id="f-partage"><label for="p-titre">Nom du village <input id="p-titre" maxlength="80"></label><label for="p-auteur">Votre pseudo (facultatif) <input id="p-auteur" maxlength="40"></label>
@@ -47,17 +48,20 @@
 </div>
 <dialog id="creation" aria-labelledby="cr-t"><form id="f-creation" method="dialog">
   <h2 id="cr-t">Fonder un nouveau village</h2>
+  <div id="cr-neuf"><label for="cr-titre">Nom du village (facultatif) <input id="cr-titre" maxlength="60"></label>
   <label for="cr-nb">Habitants <input id="cr-nb" type="number" min="2" max="6" value="4"></label>
   <label for="cr-voy">Voyageurs de passage <select id="cr-voy"><option value="0">Seulement si Corvin les invite</option><option value="0.35" selected>De temps en temps</option><option value="0.7">Souvent</option></select></label>
   <label for="cr-pas">Un habitant peut changer d'activité toutes les <select id="cr-pas"><option value="15">15 minutes de village</option><option value="30" selected>30 minutes de village</option><option value="60">heures de village</option></select></label>
   <label for="cr-rythme">Une heure de village dure <span><input id="cr-rythme" type="number" min="1" max="60" value="10"> minutes réelles</span></label>
-  <p id="cr-bilan" class="aide" role="status"></p>
+  <label for="cr-anim">Animation <select id="cr-anim"><option value="0">Calme</option><option value="1" selected>Vivante</option><option value="2">Trépidante</option></select></label>
+  <p id="cr-bilan" class="aide" role="status"></p></div>
   <fieldset><legend>Journaux du matin</legend><div id="cr-flux"></div>
     <div id="cr-perso"></div>
     <div class="ajout"><label for="cr-nom">Nom <input id="cr-nom" maxlength="40"></label><label for="cr-url">Adresse du flux RSS <input id="cr-url" type="url" placeholder="https://…"></label><button type="button" id="cr-ajouter">Ajouter</button></div><p id="cr-essai" class="aide" role="status"></p></fieldset>
-  <p id="cr-alerte" class="aide">Le village actuel sera remplacé. Ses fichiers restent dans le dossier « donnees ».</p>
+  <p id="cr-alerte" class="aide">Votre village actuel est gardé. Vous le retrouverez dans « Mes villages ».</p>
   <div class="boutons"><button class="fort" id="cr-oui" value="oui">Fonder ce village</button><button id="cr-non" value="non" formnovalidate>Annuler</button></div>
 </form></dialog>
+<dialog id="villages" aria-labelledby="vi-t"><h2 id="vi-t">Mes villages</h2><p class="aide">Un seul village vit à la fois. Les autres attendent là où vous les avez laissés.</p><ul id="vi-liste"></ul><p id="vi-etat" class="aide" role="status"></p><div class="boutons"><button class="fort" id="neuf">Fonder un nouveau village</button><button id="vi-non">Fermer</button></div></dialog>
 <p id="avis" role="status" hidden></p>
 <main>
   <section class="scene" aria-label="Le village">

@@ -51,6 +51,7 @@ const ACTES = {
   lire:      { nom: "lit", inf: "lire une œuvre du village ou étudier", l: ["biblio"], e: { education: 11, stress: -8 } },
   promener:  { nom: "se promène", inf: "se promener au bord de l'étang", l: ["parc"], e: { stress: -15, bonheur: 8, sante: 3 } },
   courir:    { nom: "fait de l'exercice", inf: "courir, faire de l'exercice", l: ["parc"], e: { sante: 10, stress: -8, sommeil: -5, faim: 6 } },
+  voir:      { nom: "est venu parler", inf: "aller trouver quelqu'un", l: [], e: { relations: 8, sentiments: 3, bonheur: 2 } },
   flaner:    { nom: "flâne", inf: "flâner et guetter une rencontre", l: ["place", "pre"], e: { relations: 7, bonheur: 5, stress: -4 } },
 };
 

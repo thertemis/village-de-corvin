@@ -16,7 +16,10 @@ Sans abonnement, Réglages permet d'utiliser votre propre clé API, avec un plaf
 dans le dossier "donnees" de votre ordinateur, en clair : ne partagez pas ce dossier.
 
 CRÉER UN VILLAGE
-Réglages > nouveau village : nombre d'habitants, fréquence des choix, durée réelle d'une heure de village, journaux lus.
+Mes villages > Fonder un nouveau village : nom, habitants, fréquence des choix, durée réelle d'une heure de village, animation, journaux lus.
+Mes villages garde tous vos villages et passe de l'un à l'autre. Un seul vit à la fois, les autres attendent.
+Réglages > Animation : calme, vivante ou trépidante. Plus le village est animé, plus il consomme.
+Réglages > Changer les journaux et flux RSS : le changement compte dès le prochain matin du village.
 Plus il y a d'habitants et de choix, plus le village consomme.
 
 LES VOYAGEURS

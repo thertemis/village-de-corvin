@@ -223,9 +223,23 @@ const corps = q => new Promise((ok, ko) => { let t = "", n = 0; q.setEncoding("u
 // ---------- Le site commun : Appwrite ----------
 // Rien ne part sans votre accord. Le journal, les habitants et la ville sont publiés ; jamais vos messages à Corvin, vos réglages, votre clé ni les textes des articles de presse.
 const COMMUN = () => { const c = lire(process.env.VILLAGE_COMMUN || path.join(__dirname, "commun.json")); return c?.projet && /^https?:\/\//.test(c.adresse || "") ? c : null; };
+// Un seul village est ouvert, dans etat.json. Les autres attendent dans leur dossier, avec leur propre etat.json.
+let COURANT; const courant = () => COURANT ??= lire(ETAT)?.id || "";
+const rangement = id => path.join(DONNEES, id, "etat.json");
+function ranger() { const s = lire(ETAT); if (idOk(s?.id)) ecrire(rangement(s.id), s); }
+function dernierEtat(id) {
+  const s = lire(rangement(id)); if (s) return s; const d = path.join(DONNEES, id);
+  const f = fs.readdirSync(d).filter(f => /^matin-j\d+\.json$/.test(f)).sort((a, b) => parseInt(b.slice(7)) - parseInt(a.slice(7)))[0]; return f ? lire(path.join(d, f)) : null;
+}
+function mesVillages() {
+  const ici = courant(), ids = new Set(fs.existsSync(DONNEES) ? fs.readdirSync(DONNEES).filter(f => idOk(f) && fs.statSync(path.join(DONNEES, f)).isDirectory()) : []); if (ici) ids.add(ici);
+  return [...ids].map(id => { const s = id === ici ? lire(ETAT) : dernierEtat(id); return s?.agents ? { id, nom: s.nom || "", habitants: s.agents.filter(a => !a.voyage).map(a => a.nom), jour: jourTour(s.tour, s.pas || 30), maj: s.maj || 0, ouvert: id === ici, publie: !!partVillage(id).actif } : null; }).filter(Boolean).sort((a, b) => b.ouvert - a.ouvert || b.maj - a.maj);
+}
 const F_PARTAGE = path.join(DONNEES, "partage.json");
 let PART = null, envoi = null; const partage = () => PART ||= { actif: false, titre: "", auteur: "", villages: {}, ...(lire(F_PARTAGE) || {}) };
-const vuePartage = () => { const p = partage(), c = COMMUN(), id = lire(ETAT)?.id, v = p.villages[id]; return { pret: !!c, actif: p.actif, titre: p.titre, auteur: p.auteur, t: v?.t || 0, erreur: p.erreur || "", lien: c?.site && v?.t ? `${c.site.replace(/\/?$/, "/")}public/?v=${v.pub}` : "", site: c?.site || "" }; };
+// Chaque village se publie à part : en fonder ou en ouvrir un autre ne le rend pas public.
+const partVillage = id => { const p = partage(), v = p.villages[id] ||= {}; if (v.actif === undefined) Object.assign(v, { actif: !!(p.actif && v.t), titre: v.t ? p.titre : "" }); return v; };
+const vuePartage = () => { const p = partage(), c = COMMUN(), id = courant(), v = id ? partVillage(id) : {}; return { pret: !!c, actif: !!v.actif, titre: v.titre || "", auteur: p.auteur, t: v?.t || 0, erreur: p.erreur || "", lien: c?.site && v?.t ? `${c.site.replace(/\/?$/, "/")}public/?v=${v.pub}` : "", site: c?.site || "" }; };
 async function appwrite(chemin, methode, donnees, session = true) {
   const c = COMMUN(), p = partage(), h = { "content-type": "application/json", "x-appwrite-project": c.projet }; if (session && p.cookie) h.cookie = p.cookie;
   const r = await fetch(c.adresse.replace(/\/$/, "") + chemin, { method: methode, headers: h, body: donnees && JSON.stringify(donnees), signal: AbortSignal.timeout(30000) }), j = await r.json().catch(() => ({}));
@@ -234,7 +248,7 @@ async function appwrite(chemin, methode, donnees, session = true) {
 async function sessionCommune() {
   const p = partage(), c = COMMUN(); if (p.cookie && p.projet === c.projet) return;
   const { j, r } = await appwrite("/account/sessions/anonymous", "POST", {}, false);
-  Object.assign(p, { projet: c.projet, qui: j.userId, cookie: r.headers.getSetCookie().map(x => x.split(";")[0]).join("; "), villages: {} }); ecrire(F_PARTAGE, p);
+  Object.assign(p, { projet: c.projet, qui: j.userId, cookie: r.headers.getSetCookie().map(x => x.split(";")[0]).join("; "), villages: Object.fromEntries(Object.entries(p.villages).map(([i]) => { const v = partVillage(i); return [i, { actif: v.actif, titre: v.titre }]; })) }); ecrire(F_PARTAGE, p);
 }
 const paquet = v => zlib.gzipSync(JSON.stringify(v), { level: 9 }).toString("base64");
 const jourTour = (n, pas) => Math.floor((450 + (n - 1) * pas) / 1440) + 1;
@@ -246,13 +260,13 @@ async function envoyer(v, table, id, data) {
   const p = partage(), qui = `user:${p.qui}`; await appwrite(`/tablesdb/${COMMUN().base || "village"}/tables/${table}/rows/${id}`, "PUT", { data, permissions: ['read("any")', `update("${qui}")`, `delete("${qui}")`] });
 }
 function synchroniser(tout) {
-  const p = partage(); if (!p.actif || !COMMUN()) return Promise.resolve(); if (envoi) return envoi;
+  const p = partage(), ici = courant(); if (!ici || !partVillage(ici).actif || !COMMUN()) return Promise.resolve(); if (envoi) return envoi;
   if (!tout && Date.now() - (p.essai || 0) < 10 * 60e3) return Promise.resolve(); p.essai = Date.now();
   return envoi = (async () => {
     const s = lire(ETAT); if (!s) return;
     try {
       await sessionCommune();
-      const v = p.villages[s.id] ||= { pub: `${s.id}_${crypto.randomBytes(5).toString("hex")}`, j: 0, t: 0 }, pas = s.pas || 30, fin = jourTour(s.tour, pas), der = s.chroniques?.h?.at(-1);
+      const v = partVillage(s.id); if (!v.actif) return; if (!v.pub) Object.assign(v, { pub: `${s.id}_${crypto.randomBytes(5).toString("hex")}`, j: 0, t: 0 }); const pas = s.pas || 30, fin = jourTour(s.tour, pas), der = s.chroniques?.h?.at(-1);
       for (let j = Math.max(1, v.j); j <= fin; j++) {
         const tours = {}, villes = {}; let nb = 0;
         for (let n = Math.max(1, Math.floor(((j - 1) * 1440 - 450) / pas)); n <= s.tour && jourTour(n, pas) <= j; n++) {
@@ -261,17 +275,17 @@ function synchroniser(tout) {
         }
         if (nb) await envoyer(v, "journees", `${v.pub.slice(0, 28)}_${j}`, { village: v.pub, j, nb, contenu: paquet({ v: 1, j, tours, villes }) }); v.j = j;
       }
-      await envoyer(v, "villages", v.pub, { titre: p.titre || "Village sans nom", auteur: p.auteur, nb: s.agents.filter(a => !a.voyage).length, pas, rythme: Math.round(s.rythme), jour: fin, modele: String(s.modele || "sonnet"), maj: new Date().toISOString(), resume: JSON.stringify({ h: s.agents.filter(a => !a.voyage).map(a => [a.nom.slice(0, 24), a.metier.slice(0, 30)]), c: der ? [der.h.slice(0, 80), der.x.slice(0, 500)] : null, l: s.lois.length, m: (s.mots || []).length, o: (s.oeuvres || []).length, f: (s.flux?.noms || ["tous"]).slice(0, 16) }).slice(0, 4000), etat: paquet(publicEtat(s)) });
+      await envoyer(v, "villages", v.pub, { titre: v.titre || s.nom || "Village sans nom", auteur: p.auteur, nb: s.agents.filter(a => !a.voyage).length, pas, rythme: Math.round(s.rythme), jour: fin, modele: String(s.modele || "sonnet"), maj: new Date().toISOString(), resume: JSON.stringify({ h: s.agents.filter(a => !a.voyage).map(a => [a.nom.slice(0, 24), a.metier.slice(0, 30)]), c: der ? [der.h.slice(0, 80), der.x.slice(0, 500)] : null, l: s.lois.length, m: (s.mots || []).length, o: (s.oeuvres || []).length, f: (s.flux?.noms || ["tous"]).slice(0, 16) }).slice(0, 4000), etat: paquet(publicEtat(s)) });
       v.t = Date.now(); p.erreur = "";
     } catch (e) { if (e.status === 401) p.cookie = ""; p.erreur = e.status === 401 ? "La session du site commun a expiré. Elle sera recréée au prochain envoi." : "Envoi impossible : " + String(e.message).slice(0, 160); console.log("  Site commun :", p.erreur); }
     ecrire(F_PARTAGE, p);
   })().finally(() => envoi = null);
 }
 async function retirerPartage() {
-  const p = partage(), id = lire(ETAT)?.id, v = p.villages[id], b = COMMUN()?.base || "village"; p.actif = false; if (!v || !COMMUN()) return ecrire(F_PARTAGE, p);
+  const p = partage(), id = courant(), v = partVillage(id), b = COMMUN()?.base || "village"; v.actif = false; if (!v.pub || !COMMUN()) return ecrire(F_PARTAGE, p);
   try {
     for (let j = 1; j <= v.j; j++) await appwrite(`/tablesdb/${b}/tables/journees/rows/${v.pub.slice(0, 28)}_${j}`, "DELETE").catch(e => { if (e.status !== 404) throw e; });
-    await appwrite(`/tablesdb/${b}/tables/villages/rows/${v.pub}`, "DELETE").catch(e => { if (e.status !== 404) throw e; }); delete p.villages[id]; p.erreur = "";
+    await appwrite(`/tablesdb/${b}/tables/villages/rows/${v.pub}`, "DELETE").catch(e => { if (e.status !== 404) throw e; }); p.villages[id] = { actif: false, titre: v.titre }; p.erreur = "";
   } catch (e) { p.erreur = "Le retrait n'a pas abouti : " + String(e.message).slice(0, 160); } ecrire(F_PARTAGE, p);
 }
 const hotes = () => [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -290,11 +304,18 @@ async function repondre(q, r) {
       if (u.pathname === "/api/etat" && q.method === "GET") return rep(200, lire(ETAT));
       if (u.pathname === "/api/etat" && q.method === "PUT") {
         const s = await corps(q); if (!idOk(s?.id) || !Number.isInteger(s.tour)) return rep(400, { code: "refus" });
-        const { tours = {}, copie, ...etat } = s; ecrire(ETAT, etat);
+        const { tours = {}, copie, nouveau, ...etat } = s; if (courant() && courant() !== s.id) { if (nouveau !== true) return rep(409, { code: "autre_village" }); if (envoi) await envoi; ranger(); } ecrire(ETAT, etat); COURANT = s.id;
         if (Number.isInteger(copie)) { const f = path.join(DONNEES, s.id, `matin-j${copie}.json`); if (!fs.existsSync(f)) ecrire(f, etat); }
         for (const n in tours) if (/^\d{1,6}$/.test(n)) ecrire(fichier(s.id, n), tours[n]);
         const v = etat.ville; if (v && Number.isInteger(v.n)) { const f = path.join(DONNEES, s.id, `ville${v.n}.json`); if (!fs.existsSync(f)) ecrire(f, v); }
         synchroniser().catch(() => {}); return rep(200, {});
+      }
+      if (u.pathname === "/api/villages") {
+        if (q.method === "POST") {
+          const { ouvrir: id } = await corps(q); if (!idOk(id) || !fs.existsSync(path.join(DONNEES, id))) return rep(404, { code: "absent" }); if (id === courant()) return rep(200, lire(ETAT));
+          const s = dernierEtat(id); if (!s) return rep(404, { code: "absent" }); if (envoi) await envoi; ranger(); ecrire(ETAT, s); COURANT = id; return rep(200, s);
+        }
+        return rep(200, mesVillages());
       }
       if (u.pathname === "/api/tours") {
         const id = u.searchParams.get("id"), av = +u.searchParams.get("avant"); if (!idOk(id)) return rep(400, []);
@@ -324,7 +345,7 @@ async function repondre(q, r) {
         return rep(200, { ...vueMoteur(), budget: budget() });
       }
       if (u.pathname === "/api/partage") {
-        if (q.method === "POST") { const c = await corps(q), p = partage(); for (const k of ["titre", "auteur"]) if (typeof c[k] === "string") p[k] = propre(c[k], k === "titre" ? 80 : 40); if (typeof c.actif === "boolean") p.actif = c.actif; ecrire(F_PARTAGE, p); if (c.retirer) await retirerPartage(); else if (p.actif) await synchroniser(true); }
+        if (q.method === "POST") { const c = await corps(q), p = partage(), id = courant(); if (!id) return rep(400, { code: "refus" }); const w = partVillage(id); if (typeof c.titre === "string") w.titre = propre(c.titre, 80); if (typeof c.auteur === "string") p.auteur = propre(c.auteur, 40); if (typeof c.actif === "boolean") w.actif = c.actif; ecrire(F_PARTAGE, p); if (c.retirer) await retirerPartage(); else if (w.actif) { if (envoi) await envoi; await synchroniser(true); } }
         return rep(200, vuePartage());
       }
       return rep(404, {});

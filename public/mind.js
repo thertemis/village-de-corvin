@@ -89,7 +89,9 @@ Journaux auxquels tu peux t'abonner : ${sourcesDispo().join(", ")}. Le tien : ${
 ACTIVITÉS POSSIBLES
 ${listeOp(op)}
 
-Compose ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 7 à 12 étapes, une étape dure jusqu'à la suivante. Il découle de ton caractère, de tes besoins, de tes envies et de ta bourse. On mange deux ou trois fois par jour, on dort surtout la nuit. Rien ne t'oblige à être aimable, raisonnable ou d'accord avec les autres.
+LES HABITUDES DU VILLAGE (libre à toi) : marché et bavardages sur la place vers 10:00, déjeuner au ${nomLieu("echoppe")} vers 12:30, promenade au parc vers 17:00, un verre au ${nomLieu("bar")} vers 19:00.
+
+Compose ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 9 à 14 étapes, une étape dure jusqu'à la suivante et jamais plus de deux heures. Prévois au moins quatre moments où tu as des chances de croiser les autres, et une chose que tu n'as jamais faite. Il découle de ton caractère, de tes besoins, de tes envies et de ta bourse. On mange deux ou trois fois par jour, on dort surtout la nuit. Rien ne t'oblige à être aimable, raisonnable ou d'accord avec les autres.
 ${inventerRegles(a)}
 ${premier ? 'Compose aussi la tenue qui te ressemble : le champ "tenue" est obligatoire.' : "Change de tenue seulement si tu en as envie."}
 Écris en français, à la première personne, avec ta propre voix, sans tirets longs. Tout public. Sur les personnes réelles citées par la presse, n'invente ni faits ni propos.
@@ -119,17 +121,44 @@ La suite de ton programme : ${etape.map(p => `${horloge(p.t)} ${p.quoi}`).join("
 ACTIVITÉS POSSIBLES MAINTENANT
 ${listeOp(op)}
 
-Que fais-tu face à cet imprévu ? Choisis une activité pour tout de suite, et change ton programme si tu le veux. Tu peux répondre aux messages ou les ignorer.
+Que fais-tu face à cet imprévu ? Choisis une activité pour tout de suite, et change ton programme si tu le veux. Tu peux répondre aux messages ou les ignorer. Tu peux quitter ton travail un moment, aller trouver quelqu'un, provoquer, avouer, proposer, inventer : ce que tu fais doit compter. Reste à ta place seulement si tu as une vraie raison.
 ${inventerRegles(a)}
 Écris en français, à la première personne, avec ta propre voix, sans tirets longs. Tout public.
 
 Réponds seulement par un objet JSON :
 {"choix": numéro, "detail": "ce que tu fais précisément, à la 3e personne, 12 mots max", "pensee": "ta pensée intime, 1 à 2 phrases", "intention": "ce que tu cherches ensuite, 1 phrase", "emotion": "1 à 3 mots", "ajouts": [] ou [{"h": "HH:MM", "n": numéro d'activité, "quoi": "12 mots max", "pense": "1 phrase"}] (rendez-vous ou changements plus tard dans la journée), "infraction": numéro de la loi que tu enfreins sciemment ou null, "message": {"a": "prénom", "texte": "court message"} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${a.skin && S.tour - a.tenueTour > enTours(4) ? CHANGER_TENUE() + " ou null" : "null"}}`;
 }
-const PARJOUR = 6;                                               // réflexions imprévues par habitant et par jour
+// Trois niveaux d'animation : à quel point le village laisse ses habitants tranquilles. Quand la part du forfait s'épuise, il redevient calme.
+const ANIMATION = [{ jour: 6, seuil: 240, n: 1, libre: 240, neuf: 100, min: 50, corvin: 2.5, plumes: 1 }, { jour: 12, seuil: 60, n: 1, libre: 120, neuf: 60, min: 45, corvin: 1.5, plumes: 1.5 }, { jour: 22, seuil: 30, n: 2, libre: 75, neuf: 45, min: 25, corvin: 1, plumes: 2 }];
+const anime = () => ANIMATION[Pont.budget?.eco ? 0 : S.animation] || ANIMATION[1];
+// Ce qui peut tirer quelqu'un de sa routine, pris dans ce qui existe vraiment : une personne proche, un secret, une lecture, un rêve.
+function occasion(a) {
+  const l = [], autres = S.agents.filter(o => o !== a && o.lieu !== a.lieu && o.acte !== "dormir" && arrive(o)), ou = o => `${o.nom} est en ce moment ici : ${nomLieu(o.lieu)}`;
+  for (const o of autres) {
+    const f = a.fils[o.id], s = a.sait.findLast(q => q.x.includes(o.nom) && !o.sait.some(z => z.r === q.r));
+    if (s) l.push(["s" + s.r, `tu repenses à ce que tu sais et que ${o.nom} ignore : « ${court(s.x, 120)} ». ${ou(o)}`]);
+    if (!f) l.push(["i" + o.nom, `tu n'as encore jamais vraiment parlé à ${o.nom}, et la curiosité te prend. ${ou(o)}`]);
+    else if (a.rel[o.id] <= -15) l.push(["b" + o.nom, `ce qui cloche entre ${o.nom} et toi te trotte dans la tête. ${ou(o)}`]);
+    else if (minutes() - f.t > 150) l.push(["f" + o.nom + Math.floor(f.t), `tu repenses à ${o.nom} : ${court(f.x, 140)} ${ou(o)}`]);
+  }
+  const lu = a.sait.findLast(q => q.lu); if (lu) l.push(["l" + lu.r, `ce que tu as lu dans ${lu.lu} ne te lâche pas : « ${court(lu.x, 140)} ». Tu as envie d'en faire quelque chose, ou d'en parler`]);
+  for (const o of S.ville.objets.slice(-4)) if (o.auteur !== a.nom) l.push(["o" + o.id, `${o.nom} t'intrigue depuis un moment (${ouEst(o)})`]);
+  if (S.lois.length) l.push(["loi" + S.lois.length, `une loi du village te fait réagir : « ${court(S.lois.at(-1), 120)} »`]);
+  l.push(["r" + jour(minutes()), `ton rêve te revient : ${a.reve}. Et si tu faisais un premier pas maintenant ?`]);
+  if (a.interet && !a.voyage) l.push(["n" + jour(minutes()), `une envie te démange, car tu es quelqu'un qui ${a.interet}`]);
+  if (a.voyage) l.push(["v" + jour(minutes()), `le temps file et tu es ici pour ${a.voyage.but}`]);
+  if (a.b.relations < 40) l.push(["seul" + jour(minutes()) + Math.floor(heure() / 5), "la solitude te pèse"]);
+  if (a.b.stress > 65) l.push(["stress" + jour(minutes()) + Math.floor(heure() / 5), "tu n'en peux plus de cette tension, il faut que quelque chose change"]);
+  const [cle, x] = pioche(l.filter(q => !a.occ.includes(q[0]))) || []; if (cle) { a.occ.push(cle); if (a.occ.length > 8) a.occ.shift(); } return x || "";
+}
+// À chaque tour, celui à qui rien n'est arrivé depuis le plus longtemps est tiré de sa routine.
+function animer() {
+  if (nuit()) return; const N = anime(), t = minutes();
+  S.agents.filter(a => a.acte !== "dormir" && a.planJ === jour(t) && !a.imprevu && a.refl.n < N.jour && t - a.vif >= N.seuil).sort((x, y) => x.vif - y.vif).slice(0, N.n).forEach(a => { a.imprevu = occasion(a); });
+}
 const minuteDe = h => { const q = /^(\d{1,2})\D(\d{2})/.exec(String(h || "")); if (!q || +q[1] > 24) return null; const t = (jour(minutes()) - 1) * 1440 + +q[1] * 60 + +q[2]; return t < (jour(minutes()) - 1) * 1440 + 240 && heure() > 4 ? t + 1440 : t; };
 function etapes(l, op) {
-  return (Array.isArray(l) ? l : []).slice(0, 14).map(p => { const o = op[Math.round(nombre(p?.n)) - 1], t = minuteDe(p?.h); return o && t != null ? { t, k: o.k, l: o.l, o: o.o, quoi: court(p.quoi, 140), pense: court(p.pense, 260), viole: Math.round(nombre(p.infraction)) || 0 } : null; }).filter(Boolean).sort((x, y) => x.t - y.t);
+  return (Array.isArray(l) ? l : []).slice(0, 16).map(p => { const o = op[Math.round(nombre(p?.n)) - 1], t = minuteDe(p?.h); return o && t != null ? { t, k: o.k, l: o.l, o: o.o, quoi: court(p.quoi, 140), pense: court(p.pense, 260), viole: Math.round(nombre(p.infraction)) || 0 } : null; }).filter(Boolean).sort((x, y) => x.t - y.t);
 }
 function initiatives(a, r) {
   const but = r.message && S.agents.find(o => o !== a && o.nom === r.message.a), mot = but && court(r.message.texte, 200);
@@ -146,7 +175,7 @@ async function reveil(a) {
   const v = S, op = choixPossibles(a, true), art = articlesPour(a); a.reflechit = true; let r;
   try { r = await demander(promptMatin(a, op, art), false, "medium"); } catch (e) { a.reflechit = false; if (S !== v || fatale(e)) return "stop"; a.planJ = jour(minutes()); a.plan = []; return "repli"; }
   a.reflechit = false; if (S !== v) return "stop";
-  a.planJ = jour(minutes()); a.plan = etapes(r.programme, op); a.etape = -1; a.imprevu = ""; a.messages = []; a.refl = { j: a.planJ, n: 0 }; humeur(a, r);
+  a.planJ = jour(minutes()); a.plan = etapes(r.programme, op); a.etape = -1; a.imprevu = ""; a.vif = minutes(); a.messages = []; a.refl = { j: a.planJ, n: 0 }; humeur(a, r);
   if (court(r.reve)) { a.reve_ = court(r.reve, 320); noter("reve", a.reve_, { a: [a.id], h: "Rêve" }); dire(a.id, a.reve_, "pensee"); }
   const fort = [court(r.marquant, 200), court(r.conviction, 200)].filter(Boolean).join(" "); if (fort) { a.durables.push(`Jour ${a.planJ - 1} : ${fort}`); if (a.durables.length > 14) a.durables.shift(); }
   for (const l of (Array.isArray(r.lecture) ? r.lecture : []).slice(0, 2)) { const q = art[Math.round(nombre(l?.n)) - 1]; if (q) lireArticle(a, q, court(l.retient, 240), court(l.avis, 240)); }
@@ -169,7 +198,7 @@ async function decider(a) {
   // Un besoin criant, un message ou un événement interrompt le programme ; sinon il se déroule sans appel.
   const pire = a.b.faim > 88 && !["manger", "cuisiner"].includes(a.acte) ? "tu meurs de faim" : a.b.sommeil < 8 && a.acte !== "dormir" ? "tu tombes de sommeil" : a.b.sante < 25 && !["soins", "remede"].includes(a.acte) ? "ta santé t'inquiète" : "";
   if (pire && S.tour - (a.alerte || -99) >= enTours(3)) { a.alerte = S.tour; a.imprevu = a.imprevu || pire; }
-  if (a.imprevu && bilan === "ok" && a.refl.n < (a.voyage ? 3 : PARJOUR) && !(nuit() && !a.reveil)) return reflechir(a);
+  if (a.imprevu && bilan === "ok" && a.refl.n < anime().jour / (a.voyage ? 2 : 1) && !(nuit() && !a.reveil)) return reflechir(a);
   suivreProgramme(a); a.reveil = false; return bilan;
 }
 function suivreProgramme(a) {
@@ -185,7 +214,7 @@ function suivreProgramme(a) {
   apresActe(a);
 }
 async function reflechir(a) {
-  const v = S, op = choixPossibles(a); a.reflechit = true; a.refl.n++; let r;
+  const v = S, op = choixPossibles(a); a.reflechit = true; a.refl.n++; a.vif = minutes(); let r;
   try { r = await demander(promptDecision(a, op)); }
   catch (e) { a.reflechit = false; if (S !== v || fatale(e)) return "stop"; a.imprevu = ""; suivreProgramme(a); return "repli"; }
   a.reflechit = false; if (S !== v) return "stop";
@@ -218,11 +247,11 @@ async function rencontres() {
 }
 // Deux personnes côte à côte ne se parlent pas sans cesse : il faut du temps écoulé, ou quelque chose à se dire.
 function raisonDeParler(g) {
-  const t = minutes(); let q = null;
+  const t = minutes(), N = anime(); let q = null;
   g.forEach((a, i) => g.slice(i + 1).forEach(o => {
-    const f = a.fils[o.id], recent = f ? t - f.t : 1e9; if (recent < 50) return;
+    const f = a.fils[o.id], recent = f ? t - f.t : 1e9; if (recent < N.min) return;
     const neuf = a.sait.some(s => s.t > (f?.t || 0) && !o.sait.some(z => z.r === s.r)) || o.sait.some(s => s.t > (f?.t || 0) && !a.sait.some(z => z.r === s.r)), rdv = [...a.engagements, ...o.engagements].some(e => t - e.t < 1500 && (e.x.includes(o.nom) || e.x.includes(a.nom)));
-    if (recent > 240 || (recent > 100 && (neuf || rdv)) || feteEnCours()) q = "libre";
+    if (recent > N.libre || (recent > N.neuf && (neuf || rdv)) || a.acte === "voir" || o.acte === "voir" || feteEnCours()) q = "libre";
   }));
   // Une fois par jour, un moment chargé se joue à plusieurs têtes : chacun répond sans connaître les pensées de l'autre.
   if (q && g.length === 2 && S.scene !== jour(t) && !Pont.budget?.eco) { const [a, o] = g, x = Math.min(a.rel[o.id], o.rel[a.id]), y = Math.max(a.rel[o.id], o.rel[a.id]), secret = [[a, o], [o, a]].some(([p, z]) => p.sait.some(s => s.x.includes(z.nom) && !z.sait.some(k => k.r === s.r))); if (x <= -20 || y >= 70 || secret) q = "scene"; }
@@ -298,7 +327,7 @@ Réponds seulement par un objet JSON, dans cet ordre :
   if (court(r.sujet)) { S.sujets.push({ j: jour(minutes()), x: court(r.sujet, 160) }); if (S.sujets.length > 60) S.sujets.shift(); }
   for (const q of rep) dire(q.a, q.x, "parole", l);
   for (const a of g) {
-    const b = (Array.isArray(r.bilan) ? r.bilan : []).find(q => q?.qui === a.nom) || {};
+    a.vif = minutes(); const b = (Array.isArray(r.bilan) ? r.bilan : []).find(q => q?.qui === a.nom) || {};
     bouger(a, "relations", 14);
     for (const k of ["bonheur", "stress", "sentiments"]) bouger(a, k, borne(nombre(b[k]), -12, 12));
     bouger(a, "education", borne(nombre(b.education), 0, 5));
@@ -339,9 +368,10 @@ function tensions() {
   return [...new Set(l)].slice(0, 8);
 }
 
+const calme = () => minutes() - Math.max(450, ...S.journal.filter(e => e.k === "discussion" || e.k === "evenement" && e.or !== "r").map(e => e.t));
 async function maitre() {
-  const v = S, j = jour(minutes()); S.mj.plumes = Math.min(PLUMES.max, S.mj.plumes + S.pas / 60);
-  if (S.mj.dort === j || nuit()) return "ok"; const attend = S.tour - S.mj.dernier; if (attend < enTours(S.mj.promesse ? 1 : 2.5) || S.mj.plumes < 1) return "ok"; S.mj.dernier = S.tour;
+  const v = S, j = jour(minutes()); S.mj.plumes = Math.min(PLUMES.max, S.mj.plumes + S.pas / 60 * anime().plumes);
+  if (S.mj.dort === j || nuit()) return "ok"; const attend = S.tour - S.mj.dernier; if (attend < enTours(S.mj.promesse ? 1 : anime().corvin) || S.mj.plumes < 1) return "ok"; S.mj.dernier = S.tour;
   const p = `${PERSO_MJ}
 
 ${tableau()}
@@ -352,7 +382,7 @@ Emplacements libres dehors : ${Object.keys(EMPLACEMENTS).filter(e => !S.ville.ob
 DERNIERS MOTS AVEC LE SPECTATEUR
 ${S.mj.chat.slice(-6).map(m => `${m.de === "vous" ? "Spectateur" : "Toi"} : ${m.x}`).join("\n") || "aucun"}
 
-C'est ton tour d'intervenir. Chaque action te coûte des plumes, qui repoussent d'une par heure. Attise d'abord ce qui couve déjà, au lieu d'inventer : chaque chose découle de ce qui s'est passé et met les personnages face à un choix. Ne rien faire est souvent le meilleur choix. Les habitants créent, votent et se disputent sans toi. Ne t'acharne pas sur un habitant et laisse respirer quand tout va mal. La nuit, reste discret : n'interromps le sommeil que pour une vraie raison. Si tu as promis quelque chose au spectateur, tiens parole ou explique ton refus.
+C'est ton tour d'intervenir. Chaque action te coûte des plumes, qui repoussent d'une par heure. Attise d'abord ce qui couve déjà, au lieu d'inventer : chaque chose découle de ce qui s'est passé et met les personnages face à un choix. ${calme() >= 120 && S.animation ? `Il ne s'est rien passé de marquant depuis ${Math.round(calme() / 60)} heures et le spectateur s'ennuie : interviens avec au moins une action qui oblige des habitants à se rencontrer ou à choisir.` : S.animation ? "Interviens si une occasion se présente, abstiens-toi si le village vit déjà bien sans toi." : "Ne rien faire est souvent le meilleur choix."} Les habitants créent, votent et se disputent sans toi. Ne t'acharne pas sur un habitant et laisse respirer quand tout va mal. La nuit, reste discret : n'interromps le sommeil que pour une vraie raison. Si tu as promis quelque chose au spectateur, tiens parole ou explique ton refus.
 
 Actions possibles (0 à 2, dont une seule éclipse). Prix en plumes : ${Object.entries(PLUMES).filter(([k]) => k !== "max").map(([k, p]) => `${k} ${p}`).join(", ")}. Ajoute "demande": true à une action qui répond à une demande du spectateur.
 {"type":"evenement","titre":"...","texte":"2 phrases max, vu de l'extérieur","lieu":"id ou null","cibles":["prénoms touchés"],"effets":{"besoin":-25 à 25}}

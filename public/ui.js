@@ -9,6 +9,7 @@ let ecritJusque = 0, ajour = Promise.resolve();
 
 
 // ---------- Sauvegarde ----------
+const neufs = new Set();                                         // villages fondés, pas encore enregistrés
 async function sauver() {
   if (Pont.lecture || !S || (!S.maj && !enMarche)) return;
   S.maj = Date.now(); sale = true;
@@ -17,7 +18,7 @@ async function sauver() {
     while (sale) {
       sale = false; const v = S, tours = {};
       for (let n = Math.max(1, ecritJusque - 1, v.tour - 30); n <= v.tour; n++) if (v.cles[n]) tours[n] = { j: v.journal.filter(e => e.tr === n), m: v.pistes.filter(e => e.tr === n), k: v.cles[n] };
-      try { const t = v.tour, copie = v.copie; await Pont.appel("etat", "PUT", { ...v, copie, tours }); if (v.copie === copie) delete v.copie; if (S === v) ecritJusque = t; } catch { sale = false; avis("La partie n'a pas pu être enregistrée. Vérifiez que la fenêtre du serveur est toujours ouverte."); }
+      try { const t = v.tour, copie = v.copie; await Pont.appel("etat", "PUT", { ...v, copie, tours, nouveau: neufs.has(v.id) }); neufs.delete(v.id); if (v.copie === copie) delete v.copie; if (S === v) ecritJusque = t; } catch (e) { sale = false; if (e?.code === "autre_village") { enMarche = false; boutons(); avis("Un autre village a été ouvert dans un autre onglet. Rechargez cette page pour le rejoindre."); } else avis("La partie n'a pas pu être enregistrée. Vérifiez que la fenêtre du serveur est toujours ouverte."); }
     }
     ecrit = false;
   })();
@@ -34,12 +35,12 @@ async function lancer() {
 }
 function avancer(f) { f = Math.min(f, 1 - S.frac); if (f <= 0) return; S.frac = Math.min(1, S.frac + f); vivre(f * S.pas); }
 function etape(ms) {
-  marcher(ms);
+  marcher(sauter ? ms * 5 : ms);
   if (S.phase !== "decide" || aRepondu) avancer(ms / (S.rythme * S.pas * 1000));
   if (occupe) return;
   const faire = (f, apres) => { const v = S; occupe = true; f().then(r => { if (S === v && r !== "stop") S.phase = apres; }).catch(e => { console.error(e); if (S === v) pause("Un incident a arrêté le village. Relancez pour reprendre."); }).finally(() => { occupe = false; if (S === v) { sauver(); rendre(); } }); };
   if (S.phase === "decide") faire(async () => {
-    const v = S; await matinee(v); if (S !== v) return "stop";
+    const v = S; await matinee(v); if (S !== v) return "stop"; animer();
     const r = await Promise.all(S.agents.filter(a => a.decide !== S.tour).map(decider));
     if (r.includes("stop")) return "stop";
     if (r.length > 1 && r.every(x => x === "repli")) { pause("Claude Code n'a répondu à aucun habitant. Relancez pour réessayer."); }
@@ -50,7 +51,7 @@ function etape(ms) {
   else if (S.phase === "attend" && (S.frac >= 1 || sauter)) tourSuivant();
 }
 function tourSuivant() {
-  avancer(1); S.base += S.pas; S.frac = 0; S.tour++; S.phase = "decide"; sauter = false; faits++; poserCle(); sauver().then(chroniquer);
+  avancer(1); S.base += S.pas; S.frac = 0; S.tour++; S.phase = "decide"; if (sauter && (S.tour - saut.tr >= enTours(3) || S.journal.some(e => e.n > saut.n && ["discussion", "evenement", "pensee", "regle", "reve"].includes(e.k)))) sauter = false; faits++; poserCle(); sauver().then(chroniquer);
   if (faits >= enTours(PLAFOND)) pause("Une journée de village est passée. Le village attend que vous le relanciez.");
   rendre();
 }
@@ -86,7 +87,7 @@ function montrer(q) {
   const el = document.createElement("div"); el.className = b.k; remplir(el, b.qui, b.x); $("bulles").append(el); b.el = el;
   setTimeout(() => { el.remove(); bulles[q]?.shift(); montrer(q); }, Math.max(4200, b.x.length * 65));
 }
-let minuterie;
+let minuterie, saut = { n: 0, tr: 0 };
 window.annonce = (t, x) => { const el = $("annonce"); el.innerHTML = `<b>${esc(t)}</b>${esc(x)}`; el.style.display = "block"; clearTimeout(minuterie); minuterie = setTimeout(() => el.style.display = "none", 12000); };
 const petit = () => $("bulles").parentNode.clientWidth < 620;
 // Étiquettes et bulles : du texte HTML posé sur la scène, aux positions projetées par la caméra.
@@ -205,17 +206,18 @@ function tout() {
   $("cartes").innerHTML = S.agents.map(a => `<button data-i="${a.id}"><img src="${V3.images[a.id].tete}" alt="" width="48" height="48"><span class="nom">${esc(a.nom)}</span><span class="quoi"></span><span class="pire meta"></span><span class="veut"></span></button>`).join("");
   $("choix").innerHTML = S.agents.map(a => `<button data-i="${a.id}" style="--c:${TEINTES[a.id]}" aria-pressed="${a.id === vu}">${esc(a.nom)}</button>`).join("");
   $("f-qui").innerHTML = `<option value="">Tout le monde</option>` + S.agents.map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join(""); $("f-vu").innerHTML = `<option value="">Le spectateur</option>` + S.agents.map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("");
-  vu = Math.min(vu, S.agents.length - 1); $("rythme").value = S.rythme; aideRythme(); pari(); page(); journal(); rendre(); chat();
-  const neuf = S.tour === 1 && !S.appels, l = S.agents.map(a => a.nom);
+  vu = Math.min(vu, S.agents.length - 1); $("rythme").value = S.rythme; $("animation").value = S.animation; aideRythme(); pari(); page(); journal(); rendre(); chat();
+  const neuf = S.tour === 1 && !S.appels, l = S.agents.map(a => a.nom); if (!Pont.lecture) document.querySelector("h1").textContent = S.nom || "Le village de Corvin";
   $("acc-t").textContent = neuf ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)} emménagent` : "Le village vous attendait";
   $("acc-p").textContent = neuf ? `Chacun pensera par lui-même, sous l'œil de Maître Corvin. ${cadence_(S)} Le village s'arrête de lui-même quand sa part de consommation est atteinte.` : `Jour ${jour(minutes())}, ${horloge(minutes())}. La vie reprend là où vous l'aviez laissée.`;
   if (Pont.lecture) { const f = Pont.fiche; document.title = f.titre; document.querySelector("h1").textContent = f.titre; $("acc-t").textContent = f.titre; $("acc-p").textContent = `${f.auteur ? `Une expérience de ${f.auteur}. ` : ""}${l.slice(0, -1).join(", ")} et ${l.at(-1)}, ${jour(minutes())} jour${jour(minutes()) > 1 ? "s" : ""} de vie. Tout ce qui s'est passé peut être revu.`; $("acc-b").textContent = "Revoir depuis le début"; $("acc-r").textContent = "Dernier jour"; $("acc-r").hidden = jour(minutes()) < 2; $("accueil").hidden = false; return; }
   $("acc-r").hidden = !neuf; $("accueil").hidden = enMarche;
 }
 $("jouer").onclick = () => enMarche ? pause() : lancer(); $("acc-b").onclick = () => Pont.lecture ? revoir(450) : lancer();
-$("sauter").onclick = () => { if (tousDorment() && nuit() && !occupe && S.phase !== "decide") passerNuit(); else { sauter = true; rendre(); } };
+$("sauter").onclick = () => { if (tousDorment() && nuit() && !occupe && S.phase !== "decide") passerNuit(); else { sauter = true; saut = { n: S.n, tr: S.tour }; rendre(); } };
 $("reglages").onclick = () => { const o = $("options"); o.hidden = !o.hidden; $("reglages").setAttribute("aria-expanded", !o.hidden); };
 $("rythme").onchange = e => { S.rythme = e.target.value = Math.round(borne(nombre(e.target.value, 10), 1, 60)); aideRythme(); rendre(); sauver(); };
+$("animation").onchange = e => { S.animation = +e.target.value; S.maj ||= 1; sauver(); };
 $("neuf").onclick = creation; $("acc-r").onclick = () => Pont.lecture ? revoir(Math.max(450, (jour(minutes()) - 1) * 1440 + 390)) : creation();
 for (const z of ["cartes", "choix"]) $(z).addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) voir(+b.dataset.i); });
 document.querySelector(".onglets").onclick = e => e.target.id && ouvrir(e.target.id.slice(2));
@@ -373,7 +375,7 @@ $("f-cle").onsubmit = async e => { e.preventDefault(); const cle = $("cle").valu
 
 // ---------- Site commun ----------
 function vuePartage(p) {
-  $("p-titre").value ||= p.titre; $("p-auteur").value ||= p.auteur; $("p-publier").disabled = !p.pret; $("p-publier").textContent = p.actif ? "Envoyer maintenant" : "Publier ce village"; $("p-arreter").hidden = !p.actif; $("p-retirer").hidden = !p.t;
+  if (!$("p-titre").value) $("p-titre").value = p.titre || S.nom; $("p-auteur").value ||= p.auteur; $("p-publier").disabled = !p.pret; $("p-publier").textContent = p.actif ? "Envoyer maintenant" : "Publier ce village"; $("p-arreter").hidden = !p.actif; $("p-retirer").hidden = !p.t;
   $("p-etat").innerHTML = !p.pret ? "Le site commun n'est pas encore branché : il manque le fichier commun.json." : p.erreur ? esc(p.erreur) : p.t ? `${p.actif ? "Publié" : "Envois suspendus"}. Dernier envoi : ${esc(new Date(p.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))}.${lienSur(p.lien) ? ` <a href="${lienSur(p.lien)}" target="_blank" rel="noopener">Voir en ligne</a>` : ""}` : "Ce village n'est pas publié.";
 }
 async function partager(v, t) { $("p-etat").textContent = t; try { await sauverTout(); vuePartage(await Pont.appel("partage", "POST", v)); } catch { $("p-etat").textContent = FATALES.serveur; } }
@@ -381,11 +383,32 @@ $("f-partage").onsubmit = e => { e.preventDefault(); S.maj ||= 1; partager({ act
 $("p-arreter").onclick = () => partager({ actif: false }, "Un instant…"); $("p-retirer").onclick = () => partager({ retirer: true }, "Retrait en cours…");
 
 // ---------- Fonder un village ----------
-let perso = [];
-function creation() {
+let perso = [], modeFlux = false;
+const jeter = () => { enMarche = false; sauter = false; for (const f of file.splice(0)) f.ko({ code: "cancelled" }); };
+function installer(neuf) {
+  vu = 0; if (neuf || !S.cles[S.tour]) poserCle(); ecritJusque = neuf ? 0 : S.tour; Temps.h = { tours: {}, villes: {} }; propose = null; $("presente").hidden = true; $("p-titre").value = ""; $("p-etat").textContent = ""; avis("");
+  if (neuf) { S.modele = Pont.modele; S.maj = 1; neufs.add(S.id); } else $("modele").value = Pont.modele = S.modele || "sonnet"; tout(); boutons();
+  return (neuf ? sauver().then(() => ajour) : Promise.resolve()).then(() => Pont.appel("partage")).then(vuePartage).catch(() => {});
+}
+async function mesVillages() {
+  $("vi-etat").textContent = ""; $("vi-liste").replaceChildren(); if (!$("villages").open) $("villages").showModal();
+  try {
+    if (S.maj) await sauverTout(); const l = await Pont.appel("villages");
+    $("vi-liste").innerHTML = l.map(v => `<li><div><b>${esc(v.nom || v.habitants.join(", "))}</b><span class="meta">${v.nom ? esc(v.habitants.join(", ")) + ". " : ""}Jour ${+v.jour}${v.maj > 1 ? `, vu le ${esc(new Date(v.maj).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}` : ""}${v.publie ? ", publié" : ""}</span></div>${v.ouvert ? "<span>Ouvert</span>" : `<button data-o="${esc(v.id)}">Ouvrir</button>`}</li>`).join("") || "<li>Aucun village enregistré pour l'instant.</li>";
+  } catch { $("vi-etat").textContent = FATALES.serveur; }
+}
+$("mes").onclick = mesVillages; $("vi-non").onclick = () => $("villages").close();
+$("vi-liste").onclick = async e => {
+  const id = e.target.dataset?.o; if (!id) return; for (const b of $("vi-liste").querySelectorAll("button")) b.disabled = true; $("vi-etat").textContent = "Ouverture…";
+  try { jeter(); if (S.maj) await sauverTout(); const s = await Pont.appel("villages", "POST", { ouvrir: id }); S = completer(s); $("villages").close(); await installer(false); }
+  catch { $("vi-etat").textContent = "Ce village n'a pas pu être ouvert. Rechargez la page, puis réessayez."; }
+};
+$("journaux").onclick = () => creation(true);
+function creation(flux) {
+  modeFlux = flux === true; $("cr-neuf").hidden = modeFlux; for (const c of $("cr-neuf").querySelectorAll("input,select")) c.disabled = modeFlux; $("cr-t").textContent = modeFlux ? "Journaux et flux RSS" : "Fonder un nouveau village"; $("cr-oui").textContent = modeFlux ? "Enregistrer" : "Fonder ce village"; if ($("villages").open) $("villages").close();
   const parFam = {}; for (const [n, f] of Object.entries(SOURCES)) (parFam[f] ||= []).push(n); const pris = S.flux?.noms; perso = (S.flux?.perso || []).slice();
   $("cr-flux").innerHTML = Object.entries(parFam).map(([f, l]) => `<div><b>${FAMILLES[f]}</b>${l.map(n => `<label><input type="checkbox" name="flux" value="${esc(n)}" ${!pris || pris.includes(n) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div>`).join("");
-  $("cr-nb").value = residents().length; $("cr-voy").value = String([0, .35, .7].includes(S.voyages) ? S.voyages : .35); $("cr-pas").value = S.pas; $("cr-rythme").value = S.rythme; $("cr-alerte").hidden = S.tour === 1 && !S.appels; $("cr-essai").textContent = ""; mesFlux(); bilan(); $("creation").showModal();
+  $("cr-nb").value = borne(residents().length, 2, 6); $("cr-voy").value = String([0, .35, .7].includes(S.voyages) ? S.voyages : .35); $("cr-pas").value = S.pas; $("cr-rythme").value = Math.round(borne(S.rythme, 1, 60)); $("cr-titre").value = ""; $("cr-anim").value = S.animation; $("cr-alerte").hidden = !modeFlux && S.tour === 1 && !S.appels; $("cr-alerte").textContent = modeFlux ? "Le changement compte dès le prochain journal du matin. Un habitant abonné à un journal retiré en choisira un autre." : "Votre village actuel est gardé. Vous le retrouverez dans « Mes villages »."; $("cr-essai").textContent = ""; mesFlux(); bilan(); $("creation").showModal();
 }
 const mesFlux = () => $("cr-perso").innerHTML = perso.map((p, i) => `<p>${esc(p.nom)} <button type="button" data-x="${i}" aria-label="Retirer ${esc(p.nom)}">Retirer</button></p>`).join("");
 const bilan = () => $("cr-bilan").textContent = cadence_({ rythme: borne(nombre($("cr-rythme").value, 10), 1, 60), pas: +$("cr-pas").value }) + (+$("cr-nb").value > 5 ? " Plus il y a d'habitants, plus la part du forfait se remplit vite." : "");
@@ -397,8 +420,9 @@ $("cr-ajouter").onclick = async () => {
 };
 $("f-creation").onsubmit = e => {
   if (e.submitter?.value !== "oui") return; const noms = [...document.querySelectorAll("[name=flux]:checked")].map(c => c.value), tous = noms.length === Object.keys(SOURCES).length && !perso.length;
-  enMarche = false; sauter = false; for (const f of file.splice(0)) f.ko({ code: "cancelled" });
-  S = nouveauVillage({ nb: nombre($("cr-nb").value, 4), pas: [15, 30, 60].includes(+$("cr-pas").value) ? +$("cr-pas").value : 30, rythme: Math.round(borne(nombre($("cr-rythme").value, 10), 1, 60)), flux: tous ? null : { noms, perso }, voyages: borne(nombre($("cr-voy").value, .35), 0, 1) }); vu = 0; poserCle(); ecritJusque = 0; Temps.h = { tours: {}, villes: {} }; S.modele = Pont.modele; S.maj = 1; propose = null; $("presente").hidden = true; tout(); sauver().then(() => ajour).then(() => Pont.appel("partage")).then(vuePartage).catch(() => {});
+  if (modeFlux) { S.flux = tous ? null : { noms, perso: perso.slice() }; for (const a of S.agents) if (a.abonne && !sourcesDispo().includes(a.abonne)) a.abonne = ""; S.maj ||= 1; sauver(); return avis("Les journaux sont changés. Les habitants liront les nouveaux demain matin."); }
+  const o = { nom: $("cr-titre").value, nb: nombre($("cr-nb").value, 4), pas: [15, 30, 60].includes(+$("cr-pas").value) ? +$("cr-pas").value : 30, rythme: Math.round(borne(nombre($("cr-rythme").value, 10), 1, 60)), flux: tous ? null : { noms, perso: perso.slice() }, voyages: borne(nombre($("cr-voy").value, .35), 0, 1), animation: +$("cr-anim").value };
+  jeter(); (S.maj ? sauverTout() : Promise.resolve()).then(() => { S = nouveauVillage(o); return installer(true); });
 };
 
 // ---------- Démarrage ----------

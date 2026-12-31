@@ -16,10 +16,10 @@ function skinDepart(a) {
 function completer(s) {
   s.ville ||= { n: 0, objets: [], teintes: {}, noms: {}, sol: "herbe" }; s.pistes ||= []; s.cles ||= {}; s.chroniques ||= { h: [], j: [], s: [] };
   for (const a of s.agents) { a.durables ||= []; a.engagements ||= []; a.fils ||= {}; a.main ||= null; a.skin ||= skinDepart(a); a.style ||= ""; a.tenue ||= "tenue de voyage"; a.tenueTour ||= 0; a.reflechit = false; }
-  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0; s.carnet ||= []; s.voyages ??= .35; s.passage ||= 0;
+  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0; s.carnet ||= []; s.voyages ??= .35; s.passage ||= 0; s.animation ??= 1; s.nom ||= "";
   s.mj.plumes ??= 12; s.mj.dort ||= 0; s.mj.faveurs ||= 0; s.mj.dernier ??= -99; s.mj.question ||= "";
   const libres = melange(INTERETS.filter(x => !s.agents.some(a => a.interet === x)));
-  for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; }
+  for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; a.vif ||= 0; a.occ ||= []; }
   return s;
 }
 const jourDe = s => Math.floor(s.base / 1440) + 1;
@@ -52,7 +52,7 @@ function nouveauVillage(o = {}) {
     acte: "repos", detail: "", lieu: "maison" + i % 4, x: LIEUX["maison" + i % 4].x, y: RUES[LIEUX["maison" + i % 4].r], chemin: [], decide: 0,
   }));
   return completer({
-    v: 1, id: "v" + Date.now().toString(36), cree: Date.now(), maj: 0, tour: 1, base: 450, frac: 0, phase: "decide", appels: 0, n: 0, rythme: o.rythme || 10, pas: o.pas || 30, flux: o.flux || null, voyages: o.voyages ?? .35,
+    v: 1, id: "v" + Date.now().toString(36), cree: Date.now(), maj: 0, tour: 1, base: 450, frac: 0, phase: "decide", appels: 0, n: 0, rythme: o.rythme || 10, pas: o.pas || 30, nom: court(o.nom, 60), flux: o.flux || null, voyages: o.voyages ?? .35, animation: o.animation ?? 1,
     agents, regles: { faim: 1, fatigue: 1, stress: 1, prix: 1, salaires: 1 }, meteo: "soleil", ferme: {}, lois: [], journal: [],
     mj: { humeur: "impatient d'entrer en scène", estime: 50, intrigue: "", promesse: "", mot: "", chat: [] },
   });
@@ -181,6 +181,7 @@ function choixPossibles(a, journee) {
     }
   }
   for (const o of S.ville.objets) { const e = EMPLACEMENTS[o.ou], l = e ? e.l : LIEUX[o.ou] ? o.ou : null; const c = o.auteur === a.nom ? 0 : o.prix || 0; if (o.usage && l && (o.usure || 0) < 100 && (journee || ouvert(l) && c <= a.argent)) out.push({ k: "objet", o: o.id, l, c, txt: `${o.usage} : ${o.nom} (${nomLieu(l)})${c ? `, ${c} pièces pour ${o.auteur}` : ""}` }); }
+  if (!journee) for (const o of S.agents) if (o !== a && o.lieu !== a.lieu && arrive(o) && o.acte !== "dormir" && ouvert(o.lieu)) out.push({ k: "voir", l: o.lieu, c: 0, txt: `aller trouver ${o.nom} (${nomLieu(o.lieu)}, en ce moment : ${o.detail || acteDe(o).nom})` });
   if (S.fete && (journee || feteEnCours())) out.push({ k: "fete", l: S.fete.l, c: 0, txt: `participer à la fête « ${S.fete.nom} » (${nomLieu(S.fete.l)}, ${horloge(S.fete.t)})` });
   return out;
 }
