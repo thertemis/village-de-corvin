@@ -16,11 +16,11 @@ function skinDepart(a) {
 function completer(s) {
   s.ville ||= { n: 0, objets: [], teintes: {}, noms: {}, sol: "herbe" }; s.pistes ||= []; s.cles ||= {}; s.chroniques ||= { h: [], j: [], s: [] };
   for (const a of s.agents) { a.durables ||= []; a.engagements ||= []; a.fils ||= {}; a.main ||= null; a.skin ||= skinDepart(a); a.style ||= ""; a.tenue ||= "tenue de voyage"; a.tenueTour ||= 0; a.reflechit = false; }
-  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0; s.carnet ||= []; s.voyages ??= .35; s.passage ||= 0; s.animation ??= 1; s.nom ||= ""; s.nq ||= 0; s.ecrits ||= [];
+  s.pas ||= 30; if (Array.isArray(s.flux)) s.flux = s.flux.length ? { noms: [], perso: s.flux.map(u => ({ nom: String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 40), url: u })) } : null; s.flux ||= null; s.mots ||= []; s.oeuvres ||= []; s.rumeurs ||= []; s.votes ||= []; s.vote ||= null; s.anciens ||= []; s.journaux ||= []; s.sondages ||= []; s.temoins ||= []; s.paris ||= []; s.stats ||= []; s.chantiers ||= []; s.fete ||= null; s.sujets ||= []; s.compte ||= { h: 0, c: 0, v: 0, r: 0 }; s.arrivee ||= jourDe(s); s.scene ||= 0; s.matin ||= 0; s.entretien ||= 0; s.nr ||= 0; s.carnet ||= []; s.voyages ??= .35; s.passage ||= 0; s.animation ??= 1; s.nom ||= ""; s.nq ||= 0; s.ecrits ||= []; s.faits ||= [];
   if (!s.affaires) { const noms = s.agents.map(a => a.nom), f = s.agents.flatMap(a => Object.values(a.fils || {})).filter(q => q?.x && s.base - q.t < 1440).sort((x, y) => y.t - x.t)[0], x = f?.x || s.mj.intrigue; s.affaires = x ? [{ id: "q" + ++s.nq, x, qui: f ? noms.filter((n, i) => Object.values(s.agents[i].fils || {}).some(q => q.x === x)) : noms, fait: "", n: 1, t: f?.t || s.base, clos: "" }] : []; }
   s.mj.plumes ??= 12; s.mj.dort ||= 0; s.mj.faveurs ||= 0; s.mj.dernier ??= -99; s.mj.question ||= "";
   const libres = melange(INTERETS.filter(x => !s.agents.some(a => a.interet === x)));
-  for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; a.vif ||= 0; a.occ ||= []; a.rdv ||= null; }
+  for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; a.vif ||= 0; a.occ ||= []; a.rdv ||= null; a.projet ||= null; a.cible ??= null; a.garde ||= 0; }
   return s;
 }
 const jourDe = s => Math.floor(s.base / 1440) + 1;
@@ -48,7 +48,7 @@ function nouveauVillage(o = {}) {
     reve: reves[i], manie: manies[i],
     look: { peau: pioche(["#f3c9a5", "#d99e72", "#a86b43", "#7b4a2e", "#f0bb95"]), chev: pioche(["#2b1b17", "#6b3a1e", "#c98a2e", "#a33b1f", "#8d8d92"]), coupe: g ? alea(0, 1) : alea(2, 3) },
     b: { faim: alea(30, 55), sante: alea(75, 95), sommeil: alea(70, 95), relations: alea(30, 60), sentiments: alea(35, 65), education: alea(20, 65), bonheur: alea(40, 70), stress: alea(15, 45) },
-    argent: alea(30, 70), objets: [], maladie: null, rel: Object.fromEntries(tous.filter(j => j !== i).map(j => [j, alea(-15, 25)])),
+    argent: alea(30, 70), objets: [], maladie: null, rel: Object.fromEntries(tous.filter(j => j !== i).map(j => [j, 0])),
     emotion: "au réveil", pensee: "", intention: "", strategie: "", priorites: [], souvenirs: [], messages: [], evolution: [],
     acte: "repos", detail: "", lieu: "maison" + i % 4, x: LIEUX["maison" + i % 4].x, y: RUES[LIEUX["maison" + i % 4].r], chemin: [], decide: 0,
   }));
@@ -182,19 +182,23 @@ function choixPossibles(a, journee) {
     }
   }
   for (const o of S.ville.objets) { const e = EMPLACEMENTS[o.ou], l = e ? e.l : LIEUX[o.ou] ? o.ou : null; const c = o.auteur === a.nom ? 0 : o.prix || 0; if (o.usage && l && (o.usure || 0) < 100 && (journee || ouvert(l) && c <= a.argent)) out.push({ k: "objet", o: o.id, l, c, txt: `${o.usage} : ${o.nom} (${nomLieu(l)})${c ? `, ${c} pièces pour ${o.auteur}` : ""}` }); }
-  if (!journee) for (const o of S.agents) if (o !== a && o.lieu !== a.lieu && arrive(o) && o.acte !== "dormir" && ouvert(o.lieu)) out.push({ k: "voir", l: o.lieu, c: 0, txt: `aller trouver ${o.nom} (${nomLieu(o.lieu)}, en ce moment : ${o.detail || acteDe(o).nom})` });
+  for (const o of S.agents) if (o !== a && (journee || o.acte !== "dormir")) out.push({ k: "voir", qui: o.id, l: o.lieu, c: 0, txt: !journee && o.lieu === a.lieu ? `parler avec ${o.nom}, qui est ici` : `aller trouver ${o.nom}, où qu'il ou elle soit` });
   if (S.fete && (journee || feteEnCours())) out.push({ k: "fete", l: S.fete.l, c: 0, txt: `participer à la fête « ${S.fete.nom} » (${nomLieu(S.fete.l)}, ${horloge(S.fete.t)})` });
   return out;
 }
+// Un identifiant lisible par activité : un numéro se trompe de ligne, pas un nom.
+const idOp = o => o.k === "voir" ? "voir:" + S.agents[o.qui].nom : o.k === "objet" ? "objet:" + o.o : o.k + "@" + o.l;
+const trouverOp = (op, v) => { v = String(v ?? "").trim(); return op.find(o => idOp(o) === v) || op.find(o => idOp(o).toLowerCase() === v.toLowerCase()) || op.find(o => o.k === v.split(/[@:]/)[0]) || null; };
 const feteEnCours = () => S.fete && minutes() >= S.fete.t && minutes() < S.fete.fin;
 function agir(a, ch, detail) {
-  a.acte = ch.k; a.objet = ch.o; a.detail = court(detail, 140); a.argent = Math.max(0, a.argent - ch.c);
+  if (a.decide !== S.tour) a.avant = a.lieu;
+  a.acte = ch.k; a.objet = ch.o; a.cible = ch.k === "voir" ? ch.qui ?? null : null; a.detail = court(detail, 140); a.argent = Math.max(0, a.argent - ch.c);
   const o = ch.o && S.ville.objets.find(q => q.id === ch.o); if (o) { o.usure = Math.min(100, (o.usure || 0) + 4); const p = S.agents.find(q => q.nom === o.auteur); if (p && p !== a) p.argent += ch.c; }
   trajet(a, ch.l); a.decide = S.tour; a.reveil = false; piste({ i: a.id, l: ch.l, p: a.place, c: ch.k, o: ch.o });
 }
 // Repli sans Claude : l'habitude répond au besoin le plus pressant.
 function habitude(a) {
-  const op = choixPossibles(a);
+  const op = choixPossibles(a).filter(o => o.k !== "voir");
   const note = o => Object.entries(o.k === "objet" ? S.ville.objets.find(q => q.id === o.o)?.effets || {} : ACTES[o.k].e).reduce((s, [k, v]) => { const m = BESOINS[k].inv ? a.b[k] : 100 - a.b[k]; return s + (BESOINS[k].inv ? -v : v) * (m / 100) ** 2; }, 0) + (ACTES[o.k].g && a.argent < 40 ? 12 : 0) + (o.k === "dormir" && nuit() ? 14 : 0) + Math.random() * 2;
   op.sort((x, y) => note(y) - note(x)); return op[0];
 }

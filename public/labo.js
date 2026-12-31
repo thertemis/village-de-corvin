@@ -1,5 +1,5 @@
 // Le laboratoire : confidences à Corvin, opinions, témoin à froid, paris et mesures de chaque journée. Rien de tout cela n'entre dans la mémoire des habitants.
-const entretienDu = () => { const j = jour(minutes()); return !nuit() && !Pont.budget?.eco && S.agents.every(a => a.acte !== "dormir") && (S.mj.question ? S.entretien !== j : !S.entretien || j - S.entretien >= 7); };
+const entretienDu = () => { const j = jour(minutes()); return !nuit() && !Pont.budget?.eco && S.agents.every(a => a.acte !== "dormir") && (S.mj.question ? S.entretien !== j : S.mj.eclipse && S.tour - S.mj.eclipse >= enTours(2) && (!S.entretien || j - S.entretien >= 7)); };
 async function entretiens(v) {
   const j = jour(minutes()), question = S.mj.question; S.entretien = j; S.mj.question = "";
   const l = await Promise.all(residents().map(async a => {
