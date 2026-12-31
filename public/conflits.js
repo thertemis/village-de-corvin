@@ -133,7 +133,7 @@ function coup(a, c) {
     S.ferme[o.poste] = S.tour + enTours(30); o.argent = Math.max(0, o.argent - 25); bouger(o, "stress", 28); dit(`Le feu a pris dans la nuit ou dans un moment d'absence : ${nomLieu(o.poste)}, le lieu de travail ${de(lui)}, est fermé et noirci.${pris ? ` On a vu ${a.nom} s'enfuir.` : ""}`, "Incendie");
     if (pris) reprocher(o, a.nom, "a mis le feu à ton lieu de travail", 60); else dit(`${a.nom} a mis le feu, et personne ne l'a vu${e}. ${x}`, "L'incendiaire", [a]); o.imprevu = `ton lieu de travail a brûlé${pris ? `, et c'est ${a.nom} qui a mis le feu` : ", et ce n'est pas un accident"}`;
     nouvelleAffaire(`Qui a mis le feu chez ${lui} ?`, S.agents.map(q => q.nom), pris ? { fait: `C'est ${a.nom}, on l'a vu.` } : { secret: `C'est ${a.nom}. ${x}` });
-  } else if (c.type === "accuser") { if (!accuser(a, o, x)) a.coupJ = 0; }
+  } else if (c.type === "accuser") { if (!accuser(a, o, x)) { a.coupJ = 0; return; } }
   else if (c.type === "fouiller") {
     const vu = !pris && o.secret && Math.random() < .7; if (vu) a.connus.push({ de: lui, x: secretDe(o), t: Math.round(minutes()) });
     dit(vu ? `${a.nom} fouille dans les affaires ${de(lui)} et découvre son secret : ${lui} ${secretDe(o)}.` : pris ? `${a.nom} est surpris${e} à fouiller dans les affaires ${de(lui)}.` : `${a.nom} fouille dans les affaires ${de(lui)}, sans rien trouver.`, vu ? "Un secret découvert" : "Une fouille", [a, ...temoins]);
