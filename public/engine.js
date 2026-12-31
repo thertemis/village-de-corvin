@@ -129,7 +129,7 @@ function vivre(m) {
       if (acte?.e[k]) v += acte.e[k];
       b[k] = borne(b[k] + v * h);
     }
-    if (acte?.g) a.argent += acte.g * r.salaires * h;
+    if (acte?.g) a.argent += acte.g * r.salaires * salaire(a) * h;
     if (b.faim > 85) { bouger(a, "sante", -3 * h); bouger(a, "bonheur", -4 * h); }
     if (b.sommeil < 15) { bouger(a, "sante", -2 * h); bouger(a, "stress", 4 * h); }
     if (b.stress > 80) bouger(a, "bonheur", -3 * h);
@@ -178,7 +178,7 @@ function choixPossibles(a, journee) {
     for (const l of ou) {
       if (!journee && (!ouvert(l) || c > a.argent)) continue;
       if (!journee && k === "travailler" && (heure() < 7 || heure() >= 21) && !["bar", "hopital"].includes(l)) continue;
-      out.push({ k, l, c, txt: (k === "visite" ? "rendre visite, " + nomLieu(l)[0].toLowerCase() + nomLieu(l).slice(1) : A.inf + (A.l === "chez" ? " (à la maison)" : ` (${nomLieu(l)})`)) + (c ? `, ${c} pièces` : "") + (A.g ? `, rapporte ${Math.round(A.g * S.regles.salaires * S.pas / 60)} pièces par tour` : "") + heures(l) });
+      out.push({ k, l, c, txt: (k === "visite" ? "rendre visite, " + nomLieu(l)[0].toLowerCase() + nomLieu(l).slice(1) : A.inf + (A.l === "chez" ? " (à la maison)" : ` (${nomLieu(l)})`)) + (c ? `, ${c} pièces` : "") + (A.g ? `, rapporte ${Math.round(A.g * salaire(a) * S.regles.salaires * S.pas / 60)} pièces par tour` : "") + heures(l) });
     }
   }
   for (const o of S.ville.objets) { const e = EMPLACEMENTS[o.ou], l = e ? e.l : LIEUX[o.ou] ? o.ou : null; const c = o.auteur === a.nom ? 0 : o.prix || 0; if (o.usage && l && (o.usure || 0) < 100 && (journee || ouvert(l) && c <= a.argent)) out.push({ k: "objet", o: o.id, l, c, txt: `${o.usage} : ${o.nom} (${nomLieu(l)})${c ? `, ${c} pièces pour ${o.auteur}` : ""}` }); }

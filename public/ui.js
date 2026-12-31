@@ -155,6 +155,7 @@ function fiche_() {
   ${a.reve_ ? `<h3>Rêve de la nuit</h3><p><i>${esc(a.reve_)}</i></p>` : ""}
   ${a.plan.length && a.planJ === jour(minutes()) ? `<h3>Programme du jour</h3><ul class="prog">${a.plan.map((p, i) => `<li class="${i === a.etape ? "ici" : i < a.etape ? "fait" : ""}"><b>${horloge(p.t)}</b> ${esc(p.quoi || ACTES[p.k]?.nom)}</li>`).join("")}</ul>` : ""}
   <h3>Tenue : ${esc(a.tenue)}</h3><div class="tenue">${im ? `<img src="${im.pied}" alt="${esc(a.nom)} en pied" width="150" height="190">` : ""}<div><p>${esc(descTenue(K))}</p><p class="pal">${[...new Set(COULEURS.filter(k => (k !== "couleur2" || K.motif !== "uni" || K.haut === "salopette") && (k !== "couleurChapeau" || K.chapeau !== "aucun") && (k !== "couleurAccessoire" || K.accessoire !== "aucun") && (k !== "couleurBas" || !["robe", "salopette"].includes(K.haut))).map(k => K[k]))].map(c => `<i style="background:${esc(c)}"></i>`).join("")}</p>${a.style ? `<p>${esc(a.style)}</p>` : ""}</div></div>
+  <h3>Dans sa tête</h3><p>${esc(BIAIS[a.biais]?.[0] || "")}.${TROUBLES[a.trouble] ? ` ${esc(TROUBLES[a.trouble].nom)}.` : ""}${a.voyage || !POLITIQUES[a.politique] ? "" : ` Politique : ${esc(POLITIQUES[a.politique][0].toLowerCase())}.`}${a.dette > 0 ? ` Doit ${Math.round(a.dette)} pièces de charges.` : ""}</p>${a.crise ? `<p><b style="color:var(--rouge)">En crise</b> : ${esc(a.crise.x)}.</p>` : ""}<p class="meta">Pensé par ${pensePar(a) === "local" ? "le modèle local" : "Claude"}</p>
   ${a.convictions?.length ? `<h3>Ce en quoi ${a.g ? "il" : "elle"} croit</h3><ul>${li(a.convictions.map(q => idee(q)[0] + "."))}</ul>${a.vecu ? `<p class="dit">${esc(a.vecu)}</p>` : ""}` : ""}${a.griefs?.length ? `<h3>N'a pas pardonné</h3><ul>${li(a.griefs.slice().reverse().map(q => `${q.de} : ${q.x}`))}</ul>` : ""}${a.secret ? `<details><summary>Son secret</summary><p>${esc(a.nom)} ${esc(secretDe(a))}.${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? ` Le sait : ${esc(S.agents.filter(o => o.connus.some(k => k.de === a.nom)).map(o => o.nom).join(", "))}.` : ""}</p></details>` : ""}
   <h3>Besoins</h3>${Object.keys(BESOINS).map(k => barre(BESOINS[k].nom, a.b[k], "", BESOINS[k].inv)).join("")}
   <h3>Priorités</h3>${a.priorites.length ? `<ol>${li(a.priorites)}</ol>` : "<p>Pas encore définies.</p>"}${a.strategie ? `<p><b>Stratégie :</b> ${esc(a.strategie)}</p>` : ""}
@@ -206,7 +207,7 @@ function tout() {
   $("cartes").innerHTML = S.agents.map(a => `<button data-i="${a.id}"><img src="${V3.images[a.id].tete}" alt="" width="48" height="48"><span class="nom">${esc(a.nom)}</span><span class="quoi"></span><span class="pire meta"></span><span class="veut"></span></button>`).join("");
   $("choix").innerHTML = S.agents.map(a => `<button data-i="${a.id}" style="--c:${TEINTES[a.id]}" aria-pressed="${a.id === vu}">${esc(a.nom)}</button>`).join("");
   $("f-qui").innerHTML = `<option value="">Tout le monde</option>` + S.agents.map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join(""); $("f-vu").innerHTML = `<option value="">Le spectateur</option>` + S.agents.map(a => `<option value="${a.id}">${esc(a.nom)}</option>`).join("");
-  vu = Math.min(vu, S.agents.length - 1); $("rythme").value = S.rythme; $("animation").value = S.animation; aideRythme(); pari(); page(); journal(); rendre(); chat();
+  vu = Math.min(vu, S.agents.length - 1); $("rythme").value = S.rythme; $("animation").value = S.animation; $("esprits").value = S.esprits; aideRythme(); pari(); page(); journal(); rendre(); chat();
   const neuf = S.tour === 1 && !S.appels, l = S.agents.map(a => a.nom); if (!Pont.lecture) document.querySelector("h1").textContent = S.nom || "Le village de Corvin";
   $("acc-t").textContent = neuf ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)} emménagent` : "Le village vous attendait";
   $("acc-p").textContent = neuf ? `Chacun pensera par lui-même, sous l'œil de Maître Corvin. ${cadence_(S)} Le village s'arrête de lui-même quand sa part de consommation est atteinte.` : `Jour ${jour(minutes())}, ${horloge(minutes())}. La vie reprend là où vous l'aviez laissée.`;
@@ -217,6 +218,7 @@ $("jouer").onclick = () => enMarche ? pause() : lancer(); $("acc-b").onclick = (
 $("sauter").onclick = () => { if (tousDorment() && nuit() && !occupe && S.phase !== "decide") passerNuit(); else { sauter = true; saut = { n: S.n, tr: S.tour }; rendre(); } };
 $("reglages").onclick = () => { const o = $("options"); o.hidden = !o.hidden; $("reglages").setAttribute("aria-expanded", !o.hidden); };
 $("rythme").onchange = e => { S.rythme = e.target.value = Math.round(borne(nombre(e.target.value, 10), 1, 60)); aideRythme(); rendre(); sauver(); };
+$("esprits").onchange = e => { S.esprits = e.target.value; S.maj ||= 1; sauver(); page(); };
 $("animation").onchange = e => { S.animation = +e.target.value; S.maj ||= 1; sauver(); };
 $("neuf").onclick = creation; $("acc-r").onclick = () => Pont.lecture ? revoir(Math.max(450, (jour(minutes()) - 1) * 1440 + 390)) : creation();
 for (const z of ["cartes", "choix"]) $(z).addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) voir(+b.dataset.i); });
@@ -395,7 +397,7 @@ function vueAnnexe(a) {
 }
 $("f-annexe").onsubmit = async e => {
   e.preventDefault(); $("a-oui").disabled = true; $("e-annexe").textContent = "Essai en cours. Le premier chargement d'un modèle peut prendre une minute…";
-  try { const a = await Pont.appel("annexe", "POST", { url: $("a-url").value, modele: $("a-modele").value }); vueAnnexe(a); $("e-annexe").textContent = `Le modèle a répondu « ${a.dit} » en ${a.duree} s. Il fait maintenant les tâches annexes.`; }
+  try { const a = await Pont.appel("annexe", "POST", { url: $("a-url").value, modele: $("a-modele").value }); vueAnnexe(a); $("e-annexe").textContent = `Le modèle a répondu « ${a.dit} » en ${a.duree} s. Il pense maintenant pour une partie des habitants.`; }
   catch (x) { $("e-annexe").textContent = { adresse: "Adresse ou modèle non valable. L'adresse doit être sur cet ordinateur ou votre réseau.", meme_port: "Cette adresse est celle du village lui-même. Donnez le port de votre serveur de modèles.", cle: "Le serveur refuse la clé. Vérifiez STRATA_API dans le fichier .env.", invalid_json: "Le modèle a répondu, mais pas dans le format demandé." }[x.code] || "Le modèle local ne répond pas. Vérifiez qu'il est lancé."; }
   $("a-oui").disabled = false;
 };

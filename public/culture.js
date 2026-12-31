@@ -73,7 +73,7 @@ async function ecrireOeuvre(v, c) {
 TOI
 ${fiche(a)}
 ${lus.length ? `Tu as lu récemment : ${lus.map(o => `« ${o.titre} » de ${o.auteur} : ${court(o.x, 300)}`).join(" / ")}` : ""}
-Écris un vrai texte court, dans la forme que tu choisis (page de journal, chanson, poème, conte, recette, tract, lettre ouverte, faux témoignage, mode d'emploi…). Il doit te ressembler et partir de ce que tu as vécu, sans l'expliquer. 60 à 130 mots. Français, sans tirets longs, tout public.
+Écris un vrai texte court, dans la forme que tu choisis (page de journal, chanson, poème, conte, recette, tract, lettre ouverte, faux témoignage, mode d'emploi…). Il doit te ressembler et partir de ce que tu as vécu, sans l'expliquer. 60 à 130 mots. Français, sans tirets longs. Fiction pour adultes : ce texte dit ce que tu penses vraiment.
 Réponds seulement par un objet JSON : {"titre":"6 mots max","genre":"avec son article, comme : une chanson","texte":"...","phrase":"la phrase qu'on en retiendra, extraite du texte","inspire": "titre d'une œuvre lue qui t'a inspiré, ou null"}`);
   if (S !== v) return; const x = court(r.texte, 1300); if (!x) return;
   const o = { id: "w" + (++S.n), titre: court(r.titre, 80) || "Sans titre", genre: court(r.genre, 40) || "un texte", auteur: a.nom, t: Math.round(minutes()), x, phrase: court(r.phrase, 160), inspire: lus.find(q => q.titre === r.inspire)?.id || null, lecteurs: [] };
@@ -135,16 +135,18 @@ async function voter(v) {
 TOI
 ${fiche(a)}
 ${ame(a)}
-${q.par} propose ${q.abroge ? "d'abroger" : "d'adopter"} cette loi : « ${q.x} »${q.s ? ` Sanction prévue : ${q.s}` : ""}
+${q.cible ? `${q.par} demande que ${q.cible === a.nom ? "tu sois chassé du village" : `${q.cible} soit chassé du village`}, pour toujours.` : `${q.par} propose ${q.abroge ? "d'abroger" : "d'adopter"} cette loi : « ${q.x} »`}${q.s ? ` Sanction prévue : ${q.s}` : ""}
 Lois actuelles : ${loisTexte()}
-Vote selon ce que tu crois, ton intérêt et tes rancunes, jamais pour faire plaisir. Si ce texte va contre une chose que tu crois, tu votes contre, sauf si quelqu'un te tient par un chantage ou une promesse. Ta raison est franche, même si elle blesse.
-Réponds seulement par un objet JSON : {"raison":"1 phrase, à la 1re personne","pour":true ou false}`, false, "low", true);
+${HUMAIN(a)}
+Ce vote est appliqué, et il fera des perdants. Que votes-tu, et pour quelle vraie raison ?
+Réponds seulement par un objet JSON : {"raison":"1 phrase, à la 1re personne","pour":true ou false}`, false, "low", parLocal(a));
+    compter(a, "votes"); if (r.pour === true) compter(a, "pour");
     return { a: a.nom, pour: r.pour === true, x: court(r.raison, 200) };
   })));
   if (S !== v) return; const pour = voix.filter(z => z.pour).length, ok = pour * 2 > voix.length;
   S.votes.push({ x: q.x, s: q.s, abroge: q.abroge, par: q.par, t: Math.round(minutes()), voix, ok, infractions: [], ...(q.c ? { c: q.c } : {}) }); if (S.votes.length > 40) S.votes.shift();
-  if (ok) { if (q.abroge) S.lois = S.lois.filter(l => l !== q.x); else { S.lois.push(q.x); if (S.lois.length > 6) S.lois.shift(); } }
-  const dit = `${q.abroge ? "Abrogation" : "Loi"} ${ok ? "adoptée" : "rejetée"}, ${pour} voix contre ${voix.length - pour} : ${q.x}`; noter("regle", dit, { h: ok ? "Le village a voté" : "Vote rejeté", or: "h", pub: 1 }); for (const a of S.agents) retenir(a, `${dit} J'ai voté ${voix.find(z => z.a === a.nom)?.pour ? "pour" : "contre"}.`); annonce(ok ? "Loi adoptée" : "Loi rejetée", q.x); trancher(q, voix, ok); dispatchEvent(new Event("culture"));
+  if (ok && !q.cible) { if (q.abroge) S.lois = S.lois.filter(l => l !== q.x); else { S.lois.push(q.x); if (S.lois.length > 6) S.lois.shift(); } }
+  const dit = `${q.cible ? "Procès : demande" : q.abroge ? "Abrogation" : "Loi"} ${ok ? "adoptée" : "rejetée"}, ${pour} voix contre ${voix.length - pour} : ${q.x}`; noter("regle", dit, { h: ok ? "Le village a voté" : "Vote rejeté", or: "h", pub: 1 }); for (const a of S.agents) retenir(a, `${dit} J'ai voté ${voix.find(z => z.a === a.nom)?.pour ? "pour" : "contre"}.`); annonce(q.cible ? "Le verdict" : ok ? "Loi adoptée" : "Loi rejetée", q.x); trancher(q, voix, ok); dispatchEvent(new Event("culture"));
 }
 function enfreindre(a, n) {
   const x = S.lois[n - 1]; if (!x) return; const q = S.votes.findLast(z => z.x === x && z.ok), la = presents(a.lieu).filter(o => o !== a && o.acte !== "dormir"), vu = la.length > 0;
@@ -155,14 +157,18 @@ function enfreindre(a, n) {
 // ---------- Village de Thésée : un habitant part, un inconnu s'installe ----------
 function departArrivee() {
   const j = jour(minutes()); if (j - S.arrivee < 6 || Math.random() > .4 || voyageurs().length || S.agents.some(a => a.maladie)) return;
-  const a = S.agents.slice().sort((x, y) => x.depuis - y.depuis || Math.random() - .5)[0], t = Math.round(minutes()), pris = new Set([...S.anciens, ...S.agents].map(q => q.nom)); S.arrivee = j;
+  remplacer(S.agents.slice().sort((x, y) => x.depuis - y.depuis || Math.random() - .5)[0]);
+}
+// Quelqu'un s'en va, de gré, de force ou pour toujours, et un inconnu prend sa place.
+function remplacer(a, dit, titre, raison) {
+  const j = jour(minutes()), t = Math.round(minutes()), pris = new Set([...S.anciens, ...S.agents].map(q => q.nom)); S.arrivee = j;
   let b = null; for (let k = 0; k < 40 && !b; k++) b = nouveauVillage({ nb: 6 }).agents.find(q => !pris.has(q.nom) && !S.agents.some(o => o !== a && o.poste === q.poste)); if (!b) return;
-  S.anciens.push({ id: a.id, nom: a.nom, metier: a.metier, depuis: a.depuis, t, tenue: a.tenue, skin: a.skin, look: a.look, durables: a.durables });
-  noter("evenement", `${a.nom} part en voyage, sans dire quand reviendra ce temps-là. Son logis se vide.`, { h: `${a.nom} quitte le village`, a: [a.id], pub: 1 });
-  const adieu = a.nom; Object.assign(b, { id: a.id, lieu: chez(a), depuis: j, rel: Object.fromEntries(S.agents.filter(o => o !== a).map(o => [o.id, alea(-10, 10)])), interet: melange(INTERETS.filter(x => !S.agents.some(o => o.interet === x)))[0] || b.interet, skin: null, plan: [], decide: 0, chemin: [], place: null });
+  S.anciens.push({ id: a.id, nom: a.nom, metier: a.metier, depuis: a.depuis, t, tenue: a.tenue, skin: a.skin, look: a.look, durables: a.durables, ...(raison ? { fin: raison } : {}) });
+  noter("evenement", dit || `${a.nom} quitte le village sans prévenir. Son logis se vide.`, { h: titre || `${a.nom} s'en va`, a: [a.id], pub: 1 });
+  const adieu = a.nom; if (S.question?.cible === adieu || S.question?.par === adieu) S.question = null; if (S.vote?.cible === adieu) S.vote = null; b.cerveau = a.cerveau; Object.assign(b, { id: a.id, lieu: chez(a), depuis: j, rel: Object.fromEntries(S.agents.filter(o => o !== a).map(o => [o.id, alea(-10, 10)])), interet: melange(INTERETS.filter(x => !S.agents.some(o => o.interet === x)))[0] || b.interet, skin: null, plan: [], decide: 0, chemin: [], place: null });
   b.skin = skinDepart(b); const l = LIEUX[b.lieu]; b.x = l.x; b.y = RUES[l.r]; S.agents[a.id] = b;
-  for (const o of S.agents) if (o !== b) { o.rel[b.id] = alea(-10, 10); delete o.fils[b.id]; retenir(o, `${adieu} a quitté le village. ${b.nom}, ${b.metier}, s'installe à sa place.`); o.messages = o.messages.filter(q => q.de !== adieu); }
-  noter("evenement", `${b.nom}, ${b.metier}, pose ses valises. Personne ne sait rien ${b.g ? "de lui" : "d'elle"}.`, { h: `${b.nom} s'installe`, a: [b.id], pub: 1 }); annonce(`${b.nom} s'installe`, `${adieu} est parti${a.g ? "" : "e"} en voyage.`); poserCle(); dispatchEvent(new CustomEvent("habitants"));
+  for (const o of S.agents) if (o !== b) { o.rel[b.id] = alea(-10, 10); delete o.fils[b.id]; retenir(o, `${raison === "mort" ? `${adieu} est mort${a.g ? "" : "e"}` : raison === "banni" ? `${adieu} a été chassé${a.g ? "" : "e"} du village` : `${adieu} a quitté le village`}. ${b.nom}, ${b.metier}, s'installe à sa place.`); o.messages = o.messages.filter(q => q.de !== adieu); }
+  noter("evenement", `${b.nom}, ${b.metier}, pose ses valises. Personne ne sait rien ${b.g ? "de lui" : "d'elle"}.`, { h: `${b.nom} s'installe`, a: [b.id], pub: 1 }); annonce(`${b.nom} s'installe`, raison === "mort" ? `Une place était vide.` : `${adieu} est parti${a.g ? "" : "e"}.`); poserCle(); dispatchEvent(new CustomEvent("habitants"));
 }
 
 // ---------- Voyageurs : une ou deux personnes de passage, qui repartent ensemble au matin ----------
@@ -199,7 +205,7 @@ function repartir() {
   S.agents.length = n0; S.chantiers = S.chantiers.filter(q => q.a < n0); S.passage = j; poserCle(); dispatchEvent(new CustomEvent("habitants"));
 }
 function passages() {
-  repartir(); const j = jour(minutes()); if (j < 2 || voyageurs().length || j - S.passage < 2 || Pont.budget?.eco || Math.random() > S.voyages) return;
+  repartir(); const j = jour(minutes()); if (j < 2 || voyageurs().length || j - S.passage < 2 || eco() || Math.random() > S.voyages) return;
   accueillir(S.carnet.length && Math.random() < .35 ? { revient: pioche(S.carnet) } : {}); if (Math.random() < .25) accueillir();
 }
 
@@ -219,5 +225,5 @@ async function matinee(v) {
   releverStats(j - 1); if (S.mj.dort !== j) S.mj.dort = j > 1 && !S.mj.promesse && Math.random() < .2 ? j : 0;
   if (S.mj.dort === j) noter("evenement", "Maître Corvin a la tête sous l'aile. Aujourd'hui, le village se débrouille seul.", { h: "Corvin dort", pub: 1, or: "c" });
   for (const o of S.ville.objets) o.usure = Math.min(100, (o.usure || 0) + 3);
-  prelever(); passages(); departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
+  payerCharges(); prelever(); passages(); departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
 }

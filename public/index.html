@@ -31,11 +31,11 @@
     <label for="moteur">Les habitants pensent avec <select id="moteur"><option value="claude-code">Claude Code (votre abonnement)</option><option value="api">une clé API personnelle (payante)</option></select></label>
     <form id="f-cle" hidden><label for="cle">Clé API Anthropic <input id="cle" type="password" autocomplete="off" placeholder="sk-ant-…"></label><label for="plafond">Plafond sur 7 jours, en dollars <input id="plafond" type="number" min="0.5" max="500" step="0.5"></label><button class="fort">Utiliser cette clé</button><p class="aide">Chaque pensée sera facturée sur votre compte API. La clé reste sur cet ordinateur.</p></form>
     <p id="e-moteur" class="aide" role="status"></p>
-    <details id="d-annexe"><summary>Modèle local pour les tâches annexes</summary><form id="f-annexe">
-      <p class="aide">Un modèle qui tourne chez vous peut se charger des votes et des chroniques des heures, sans toucher à votre forfait. Les dialogues, les décisions et les objets restent à Claude. Il faut un serveur compatible OpenAI (Strata, LM Studio, Ollama…).</p>
+    <details id="d-annexe"><summary>Modèle local (Strata, Ollama…)</summary><form id="f-annexe">
+      <p class="aide">Un modèle qui tourne chez vous peut faire penser et parler des habitants, sans toucher à votre forfait. Un village qui mélange deux modèles est plus varié, et l'Observatoire les compare. Si votre part de Claude est épuisée, il continue seul. Il faut un serveur compatible OpenAI (Strata, LM Studio, Ollama…).</p>
       <label for="a-url">Adresse <input id="a-url" type="url" maxlength="200" placeholder="http://127.0.0.1:1234/v1"></label><label for="a-modele">Identifiant du modèle <input id="a-modele" maxlength="160"></label>
       <p class="aide">Si une clé est nécessaire, écrivez-la dans le fichier .env du dossier du village : STRATA_API=votre clé. Elle n'est envoyée qu'à cette adresse.</p>
-      <button class="fort" id="a-oui">Essayer et utiliser</button> <button type="button" id="a-non" hidden>Ne plus l'utiliser</button><p id="e-annexe" class="aide" role="status"></p></form></details>
+      <button class="fort" id="a-oui">Essayer et utiliser</button> <button type="button" id="a-non" hidden>Ne plus l'utiliser</button><p id="e-annexe" class="aide" role="status"></p><label for="esprits">Qui pense pour les habitants <select id="esprits"><option value="mixte">Moitié Claude, moitié modèle local</option><option value="local">Modèle local pour tout le monde</option><option value="claude">Claude pour tout le monde</option></select></label></form></details>
   </fieldset>
   <fieldset><legend>Rythme et films</legend>
     <label for="rythme">Minutes réelles par heure de village <input id="rythme" type="number" min="1" max="60" step="1"></label>
@@ -104,7 +104,7 @@
     <div id="p-observatoire" role="tabpanel" aria-labelledby="t-observatoire"><div class="fil page" id="observatoire"></div></div>
   </section>
 </main>
-<script src="three.min.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="temps.js"></script><script src="interieurs.js"></script><script src="scene3d.js"></script><script src="pont.js"></script><script src="mind.js"></script><script src="culture.js"></script><script src="conflits.js"></script>
+<script src="three.min.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="temps.js"></script><script src="interieurs.js"></script><script src="scene3d.js"></script><script src="pont.js"></script><script src="mind.js"></script><script src="culture.js"></script><script src="conflits.js"></script><script src="esprits.js"></script>
 <script src="intrigues.js"></script><script src="labo.js"></script><script src="chroniques.js"></script><script src="pages.js"></script><script src="lecture.js"></script><script src="ui.js"></script>
 </body>
 </html>

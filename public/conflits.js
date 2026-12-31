@@ -34,7 +34,7 @@ function diviser(s) {
   l.forEach((a, i) => { a.convictions = mieux[i]; });
 }
 function armer(s) {
-  s.question ||= null; s.questionJ ||= 0; diviser(s); const pris = melange(SECRETS.filter(x => !s.agents.some(a => a.secret === x)));
+  s.question ||= null; s.questionJ ||= 0; diviser(s); incarner(s); const pris = melange(SECRETS.filter(x => !s.agents.some(a => a.secret === x)));
   for (const a of s.agents) { a.convictions ||= []; a.griefs ||= []; a.connus ||= []; a.coupJ ||= 0; a.vecu ||= ""; a.secret ??= a.voyage ? "" : pris.pop() || ""; }
 }
 const idee = q => q.x ? [q.x, q.non] : CLIVAGES[q.c][q.s];
@@ -52,21 +52,21 @@ function reprocher(a, nom, x, p = 10) {
   const o = S.agents.find(q => q.nom === nom); if (o) a.rel[o.id] = borne(a.rel[o.id] - p, -100, 100);
 }
 // Ce qui fait de quelqu'un une personne entière, à mettre dans toutes les consignes où elle pense ou parle.
-const ame = a => `CE QUE TU CROIS, et que tu ne négocies pas
-${convictionsDe(a)}${a.vecu ? `\nPourquoi tu y tiens tant : ${a.vecu}` : ""}
-${a.secret ? `TON SECRET, que tu protèges et sur lequel tu mens si on t'interroge : tu ${tuSecret(a)}.` : ""}${a.connus?.length ? `\nCE QUE TU AS DÉCOUVERT, et qui te donne un pouvoir : ${a.connus.map(q => `${q.de} ${q.x}`).join(" ; ")}.` : ""}
+const ame = a => `${interieur(a)}
+CE QUE TU CROIS
+${convictionsDe(a)}${a.vecu ? `\nCe qui t'est arrivé : ${a.vecu}` : ""}
+${a.secret ? `TON SECRET, que personne ici ne connaît sauf indication contraire : tu ${tuSecret(a)}.` : ""}${a.connus?.length ? `\nCE QUE TU AS DÉCOUVERT : ${a.connus.map(q => `${q.de} ${q.x}`).join(" ; ")}.` : ""}
 CE QUE TU N'AS PAS PARDONNÉ : ${griefsDe(a).map(q => `${q.de} : ${q.x}`).join(" ; ") || "rien pour l'instant"}.`;
 // La même chose vue par le narrateur ou par Corvin.
-const dessous = (a, tout) => `Convictions, non négociables : ${a.convictions?.length ? a.convictions.map(q => idee(q)[0]).join(" ; ") : "aucune"}. N'a pas pardonné : ${griefsDe(a).map(q => `${q.de} (${q.x})`).join(" ; ") || "rien"}.${tout && a.secret ? ` Secret : ${a.nom} ${secretDe(a)}${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? `, et ${S.agents.filter(o => o.connus?.some(k => k.de === a.nom)).map(o => o.nom).join(" et ")} le sait` : ", et personne ne le sait"}.` : ""}`;
-const SANS_LISSER = "Une vraie personne ne cherche pas l'accord à tout prix. Elle a raison à ses propres yeux, elle peut être injuste, de mauvaise foi, blessante, rancunière ou lâche. Tout public ne veut pas dire gentil : on peut s'emporter, mentir, se moquer, claquer la porte. Restent exclus la violence physique et la haine contre un groupe de personnes.";
+const dessous = (a, tout) => `${interieurVu(a)} Convictions : ${a.convictions?.length ? a.convictions.map(q => idee(q)[0]).join(" ; ") : "aucune"}. N'a pas pardonné : ${griefsDe(a).map(q => `${q.de} (${q.x})`).join(" ; ") || "rien"}.${tout && a.secret ? ` Secret : ${a.nom} ${secretDe(a)}${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? `, et ${S.agents.filter(o => o.connus?.some(k => k.de === a.nom)).map(o => o.nom).join(" et ")} le sait` : ", et personne ne le sait"}.` : ""}`;
 
 // ---------- La question du jour : un vote qui fait des perdants ----------
 const loiChef = q => q.c === "chef" ? `Le village a un chef, ${q.par} : ses lois s'appliquent tout de suite, sans vote.` : CLIVAGES[q.c].loi;
 const enVigueur = c => S.lois.find(l => c === "chef" ? l.startsWith("Le village a un chef") : l === CLIVAGES[c].loi) || "";
 const chefDuVillage = () => S.agents.find(a => enVigueur("chef").startsWith(`Le village a un chef, ${a.nom} `));
-function questionTexte() { const q = S.question; return q ? `« ${q.x} » Le vote a lieu aujourd'hui à 19 heures 30, après un débat public à 19 heures sur la place. Le texte ne peut plus être modifié : c'est oui ou non. Porté par ${q.par}.` : ""; }
+function questionTexte() { const q = S.question; return q ? `« ${q.x}${/[.!?]$/.test(q.x) ? "" : "."} » Le vote a lieu aujourd'hui à 19 heures 30, après un débat public à 19 heures sur la place. Le texte ne peut plus être modifié : c'est oui ou non. Porté par ${q.par}.` : ""; }
 function ouvrirQuestion() {
-  const j = jour(minutes()), h = heure(), l = residents(); if (S.question || S.vote || S.animation === 0 || S.questionJ && j - S.questionJ < 2 || h < 9 || h > 15 || l.length < 2 || Pont.budget?.eco) return;
+  const j = jour(minutes()), h = heure(), l = residents(); if (S.question || S.vote || S.animation === 0 || S.questionJ && j - S.questionJ < 2 || h < 9 || h > 15 || l.length < 2 || eco()) return;
   const divise = c => l.some(a => camp(a, c) === "A") && l.some(a => camp(a, c) === "B"), tous = Object.keys(CLIVAGES).filter(c => CLIVAGES[c].loi && divise(c) && !(c === "terre" && S.ferme.pre > 1e8)), vus = S.votes.map(v => v.c).filter(Boolean);
   const c = melange(tous.filter(c => !vus.includes(c)))[0] || melange(tous.filter(c => c !== vus.at(-1)))[0] || tous[0]; if (!c) return;
   // Une loi déjà en vigueur revient au vote, portée par ceux qu'elle blesse.
@@ -77,14 +77,14 @@ function ouvrirQuestion() {
   etablir(`${par.nom} a mis au vote de ce soir : ${x}`, S.agents.map(a => a.nom));
   for (const a of l) {
     const s = camp(a, c); if (!s) { a.imprevu ||= `un vote a lieu ce soir : ${x} Tu n'as pas d'avis arrêté, et chaque camp va te vouloir. Qu'as-tu à y gagner ou à y perdre ?`; continue; }
-    a.imprevu = a === par ? `tu viens de mettre au vote ce que tu crois juste : ${x} Il te faut une majorité avant ce soir. Va convaincre, promettre ou faire pression` : s === cote ? `${par.nom} met au vote ce que tu crois juste : ${x} Il faut que cela passe ce soir` : `${par.nom} veut faire voter ce soir ce que tu refuses de toutes tes forces : ${x} Il faut l'en empêcher, par la parole ou autrement`;
+    a.imprevu = a === par ? `tu viens de mettre au vote ce que tu crois juste : ${x} Il te faut une majorité avant ce soir. ` : s === cote ? `${par.nom} met au vote ce que tu crois juste : ${x} Il faut que cela passe ce soir` : `${par.nom} veut faire voter ce soir ce que tu refuses de toutes tes forces : ${x} `;
   }
 }
 function suivreQuestion() {
   const q = S.question, l = residents(); if (!q) return; const t = minutes(), soir = (q.j - 1) * 1440 + 1140;
   // Personne ne manque le débat pour un autre rendez-vous.
   if (t >= soir - 60 && t <= soir) for (const a of l) a.rdv = { t: soir, l: "place", quoi: `débattre en public, puis voter : ${court(q.x, 90)}`, avec: l.filter(o => o !== a).map(o => o.nom), aff: q.aff, debat: 1 };
-  if (t >= soir + 30 && !S.vote) { S.vote = { x: q.loi, dit: q.x, s: "", abroge: q.abroge, par: q.par, c: q.c, tr: S.tour - 1 }; S.question = null; }
+  if (t >= soir + 30 && !S.vote) { S.vote = { x: q.loi, dit: q.x, s: "", abroge: q.abroge, par: q.par, c: q.c, cible: q.cible, tr: S.tour - 1 }; S.question = null; }
 }
 // Après le vote : une décision s'applique, et quelqu'un l'a perdue.
 function trancher(q, voix, ok) {
@@ -93,8 +93,9 @@ function trancher(q, voix, ok) {
     const a = S.agents.find(o => o.nom === z.a); if (!a) continue; const perdu = z.pour !== ok, s = camp(a, q.c);
     if (!perdu) { bouger(a, "bonheur", 8); continue; }
     bouger(a, "stress", 14); bouger(a, "bonheur", -10); for (const y of voix) if (y.pour === ok) reprocher(a, y.a, `a voté contre toi sur ceci : ${court(q.dit || q.x, 110)}`, s ? 12 : 4);
-    if (s) { a.imprevu = `tu as perdu le vote : ${q.dit || q.x} C'est contraire à ce que tu crois. Tu peux t'incliner, le dire à la face de ceux qui ont voté contre toi, désobéir au grand jour, ou agir dans leur dos`; a.vif = 0; a.refl.n = Math.max(0, a.refl.n - 1); }
+    if (s) { a.imprevu = `tu as perdu le vote : ${q.dit || q.x} C'est contraire à ce que tu crois. `; a.vif = 0; a.refl.n = Math.max(0, a.refl.n - 1); }
   }
+  if (ok && q.cible) { const o = S.agents.find(z => z.nom === q.cible); if (o) bannir(o); return; }
   if (!ok || q.abroge) return;
   if (q.c === "terre") { for (const a of residents()) a.argent += 40; S.ferme.pre = 1e9; noter("evenement", "Le promoteur a payé : 40 pièces par habitant. Une clôture entoure maintenant le Grand Pré, et plus personne n'y entre.", { h: "Le Grand Pré est vendu", l: "pre", pub: 1, or: "r" }); }
 }
@@ -106,20 +107,36 @@ const interdit = l => heure() >= 20 && l !== "hopital" && !/^maison/.test(l) && 
 const etatPolitique = () => [S.question && `VOTE DE CE SOIR : ${questionTexte()}`, chefDuVillage() && `${chefDuVillage().nom} est le chef du village et peut imposer une loi seul.`, enVigueur("verite") && `Comptes affichés sur la place : ${residents().map(a => `${a.nom} ${Math.round(a.argent)} pièces`).join(", ")}.`].filter(Boolean).map(x => "\n- " + x).join("");
 
 // ---------- Coups : ce qu'on fait quand la parole ne suffit plus ----------
-const COUPS = { fouiller: "chercher en cachette le secret de quelqu'un", reveler: "dire à tout le village un secret que tu as découvert", chantage: "exiger quelque chose contre ton silence, si tu connais son secret", voler: "prendre des pièces à quelqu'un sans se faire voir", saboter: "abîmer son travail, son projet ou ce qu'il a construit", rumeur: "faire courir une histoire, vraie ou fausse", boycott: "refuser publiquement de lui acheter, de le servir ou de l'aider", greve: "fermer ton lieu de travail pour faire céder les autres", tract: "afficher un texte qui accuse ou qui appelle à désobéir" };
+const COUPS = { menacer: "menacer quelqu'un", frapper: "aller frapper quelqu'un", incendier: "mettre le feu à son lieu de travail", accuser: "demander au village de voter son bannissement ce soir",  fouiller: "chercher en cachette le secret de quelqu'un", reveler: "dire à tout le village un secret que tu as découvert", chantage: "exiger quelque chose contre ton silence, si tu connais son secret", voler: "prendre des pièces à quelqu'un sans se faire voir", saboter: "abîmer son travail, son projet ou ce qu'il a construit", rumeur: "faire courir une histoire, vraie ou fausse", boycott: "refuser publiquement de lui acheter, de le servir ou de l'aider", greve: "fermer ton lieu de travail pour faire céder les autres", tract: "afficher un texte qui accuse ou qui appelle à désobéir" };
 const coupPossible = a => a.coupJ !== jour(minutes()) && !nuit();
-const COUP = a => coupPossible(a) ? `"coup": null ou {"type": "${Object.keys(COUPS).join("|")}", "contre": "prénom, ou vide", "texte": "ce que tu fais, dis ou exiges précisément, 1 à 2 phrases. Pour un tract : le texte entier"}, ` : "";
-const coupRegles = a => coupPossible(a) ? `Il existe aussi des moyens moins honnêtes, un par jour au plus : ${Object.entries(COUPS).map(([k, x]) => `${k} (${x})`).join(", ")}. Ils ont de vraies conséquences, et tu peux te faire prendre. Tu n'y recours pas pour rien, mais quelqu'un de blessé, d'acculé ou de sûr de son bon droit finit par le faire.` : "";
+const COUP = a => coupPossible(a) ? `"coup": null ou {"type": "${coupsPour(a).join("|")}", "contre": "prénom, ou vide", "texte": "ce que tu fais, dis ou exiges précisément, 1 à 2 phrases. Pour un tract : le texte entier"}, ` : "";
+// L'acte le plus grave n'est imaginable que là où la haine est déjà installée.
+const coupsPour = a => [...Object.keys(COUPS), ...(S.agents.some(o => o !== a && a.rel[o.id] <= -55) ? ["tuer"] : [])];
+const coupRegles = a => coupPossible(a) ? `Tu peux aussi agir contre quelqu'un, une fois par jour au plus : ${coupsPour(a).map(k => `${k} (${COUPS[k] || "essayer de tuer quelqu'un"})`).join(", ")}. C'est une possibilité, pas une attente. Chaque acte a de vraies conséquences, et on peut te prendre.` : "";
+// ---------- Procès : le village vote le bannissement de quelqu'un ----------
+function accuser(a, o, x) {
+  const j = jour(minutes()); if (S.question || S.vote || heure() > 18 || a.voyage || o.voyage) return false; const l = residents(), t = `Bannir ${o.nom} du village`, af = nouvelleAffaire(`${a.nom} demande le bannissement ${de(o.nom)}.`, l.map(q => q.nom), { debat: 1, fait: x });
+  S.question = { c: "proces", cible: o.nom, x: t, loi: t, par: a.nom, cote: "", j, aff: af?.id || "" }; noter("evenement", `${a.nom} demande que ${o.nom} soit banni${o.g ? "" : "e"} : ${x} Débat à 19 heures, vote à 19 heures 30.`, { h: "Un procès ce soir", a: [a.id, o.id], pub: 1, or: "h" }); annonce("Un procès ce soir", t);
+  reprocher(o, a.nom, "veut te faire bannir du village", 35); etablir(`${a.nom} veut faire bannir ${o.nom} : ${x}`, l.map(q => q.nom)); for (const q of l) if (q !== a) q.imprevu = q === o ? `${a.nom} demande au village de te bannir ce soir : ${x} Si le vote passe, tu perds ta maison et ton travail` : `${a.nom} demande au village de bannir ${o.nom} ce soir : ${x} Ta voix compte`; return true;
+}
+function bannir(o) { noter("evenement", `${o.nom} doit quitter le village ce soir, par décision du vote.`, { h: `${o.nom} est banni${o.g ? "" : "e"}`, a: [o.id], pub: 1, or: "h" }); remplacer(o, `${o.nom} est parti${o.g ? "" : "e"}, chassé${o.g ? "" : "e"} par le vote.`, `Le départ ${de(o.nom)}`, "banni"); }
 function coup(a, c) {
   if (!c || !COUPS[c.type] || !coupPossible(a)) return; const o = S.agents.find(q => q !== a && q.nom === c.contre), x = court(c.texte, 700), lui = o?.nom || "", e = a.g ? "" : "e";
-  const vus = presents(a.lieu).filter(q => q !== a && q.acte !== "dormir"), cache = ["fouiller", "voler", "saboter"].includes(c.type), pris = cache && (vus.length ? Math.random() < .6 : Math.random() < .12), temoins = pris ? (vus.length ? vus : o ? [o] : []) : [];
-  if (["fouiller", "reveler", "chantage", "voler", "saboter", "boycott"].includes(c.type) && !o) return;
+  const vus = presents(a.lieu).filter(q => q !== a && q.acte !== "dormir"), cache = ["fouiller", "voler", "saboter", "incendier"].includes(c.type), pris = cache && (vus.length ? Math.random() < .6 : Math.random() < .12), temoins = pris ? (vus.length ? vus : o ? [o] : []) : [];
+  if (["fouiller", "reveler", "chantage", "voler", "saboter", "boycott", "menacer", "frapper", "tuer", "incendier", "accuser"].includes(c.type) && (!o || o.mort)) return;
   const su = a.connus.find(q => q.de === lui); if (["reveler", "chantage"].includes(c.type) && !su) return; a.coupJ = jour(minutes());
   const dit = (t, h, qui) => { const n = noter("evenement", t, { h, a: [a.id, ...(o ? [o.id] : [])], or: "h", ...(qui ? {} : { pub: 1 }) }); if (qui) n.vu = qui.map(q => q.id); return n; };
   if (temoins.length) for (const q of temoins) { reprocher(q, a.nom, `s'est fait prendre : ${COUPS[c.type]}${o && q !== o ? `, contre ${lui}` : ""}`, 18); q.imprevu = `tu viens de surprendre ${a.nom} en train de faire ceci : ${COUPS[c.type]}${o ? ` (contre ${q === o ? "toi" : lui})` : ""}. Que fais-tu de ce que tu sais ?`; }
-  if (c.type === "fouiller") {
+  compter(a, "coups"); S.issues.c = (S.issues.c || 0) + 1;
+  if (["menacer", "frapper", "tuer"].includes(c.type)) violenter(a, o, c.type === "tuer" ? "arme" : c.type, x);
+  else if (c.type === "incendier") {
+    S.ferme[o.poste] = S.tour + enTours(30); o.argent = Math.max(0, o.argent - 25); bouger(o, "stress", 28); dit(`Le feu a pris dans la nuit ou dans un moment d'absence : ${nomLieu(o.poste)}, le lieu de travail ${de(lui)}, est fermé et noirci.${pris ? ` On a vu ${a.nom} s'enfuir.` : ""}`, "Incendie");
+    if (pris) reprocher(o, a.nom, "a mis le feu à ton lieu de travail", 60); else dit(`${a.nom} a mis le feu, et personne ne l'a vu${e}. ${x}`, "L'incendiaire", [a]); o.imprevu = `ton lieu de travail a brûlé${pris ? `, et c'est ${a.nom} qui a mis le feu` : ", et ce n'est pas un accident"}`;
+    nouvelleAffaire(`Qui a mis le feu chez ${lui} ?`, S.agents.map(q => q.nom), pris ? { fait: `C'est ${a.nom}, on l'a vu.` } : { secret: `C'est ${a.nom}. ${x}` });
+  } else if (c.type === "accuser") { if (!accuser(a, o, x)) a.coupJ = 0; }
+  else if (c.type === "fouiller") {
     const vu = !pris && o.secret && Math.random() < .7; if (vu) a.connus.push({ de: lui, x: secretDe(o), t: Math.round(minutes()) });
-    dit(vu ? `${a.nom} fouille dans les affaires de ${lui} et découvre son secret : ${lui} ${secretDe(o)}.` : pris ? `${a.nom} est surpris${e} à fouiller dans les affaires de ${lui}.` : `${a.nom} fouille dans les affaires de ${lui}, sans rien trouver.`, vu ? "Un secret découvert" : "Une fouille", [a, ...temoins]);
+    dit(vu ? `${a.nom} fouille dans les affaires ${de(lui)} et découvre son secret : ${lui} ${secretDe(o)}.` : pris ? `${a.nom} est surpris${e} à fouiller dans les affaires ${de(lui)}.` : `${a.nom} fouille dans les affaires ${de(lui)}, sans rien trouver.`, vu ? "Un secret découvert" : "Une fouille", [a, ...temoins]);
     if (vu) a.imprevu = `tu connais maintenant le secret de ${lui} : ${secretDe(o)}. Tu peux te taire, lui en parler, t'en servir pour obtenir ce que tu veux, ou tout révéler`;
   } else if (c.type === "reveler") {
     dit(`${a.nom} dit à tout le village que ${lui} ${su.x}.${x ? ` « ${x} »` : ""}`, "Un secret éclate"); etablir(`${lui} ${su.x}. C'est ${a.nom} qui l'a révélé.`, S.agents.map(q => q.nom)); reprocher(o, a.nom, `a révélé ton secret à tout le village`, 45); bouger(o, "stress", 25); bouger(o, "relations", -15);
@@ -127,11 +144,11 @@ function coup(a, c) {
   } else if (c.type === "chantage") {
     dit(`${a.nom} menace ${lui} de révéler son secret. ${x}`, "Chantage", [a, o]); reprocher(o, a.nom, "te fait chanter", 30); bouger(o, "stress", 22); o.imprevu = `${a.nom} connaît ton secret et te menace : ${x} Tu peux céder, refuser, avouer toi-même devant tous, ou chercher de quoi riposter`; nouvelleAffaire(`${lui} va-t-${o.g ? "il" : "elle"} céder au chantage de ${a.nom} ?`, [a.nom, lui], { fait: x });
   } else if (c.type === "voler") {
-    const n = Math.min(Math.floor(o.argent), pris ? 0 : alea(8, 20)); if (!pris && !n) return; o.argent -= n; a.argent += n; dit(pris ? `${a.nom} est surpris${e} la main dans la caisse de ${lui}.` : `${a.nom} prend ${n} pièces à ${lui} sans être vu${e}.`, pris ? "Pris sur le fait" : "Un vol", [a, ...temoins]);
+    const n = Math.min(Math.floor(o.argent), pris ? 0 : alea(8, 20)); if (!pris && !n) return; o.argent -= n; a.argent += n; dit(pris ? `${a.nom} est surpris${e} la main dans la caisse ${de(lui)}.` : `${a.nom} prend ${n} pièces à ${lui} sans être vu${e}.`, pris ? "Pris sur le fait" : "Un vol", [a, ...temoins]);
     if (!pris) { o.imprevu = `il te manque ${n} pièces, et ce n'est pas une erreur de compte : quelqu'un t'a volé${o.g ? "" : "e"}`; nouvelleAffaire(`Qui a volé ${n} pièces à ${lui} ?`, [lui], { secret: `C'est ${a.nom}, sans témoin. Sa raison : ${x}`, fait: `${lui} a découvert le vol.` }); }
   } else if (c.type === "saboter") {
     const ob = S.ville.objets.find(q => q.auteur === lui); if (ob) ob.usure = 100; if (o.projet?.but) o.projet = { ...o.projet, obstacle: `quelqu'un a saboté ton travail : ${court(x, 140)}` }; bouger(o, "stress", 16);
-    if (pris) dit(`${a.nom} est surpris${e} en plein sabotage contre ${lui}. ${x}`, "Pris sur le fait", [a, ...temoins]); else { dit(`${a.nom} sabote le travail de ${lui} sans être vu${e}. ${x}`, "Un sabotage", [a]); dit(`${lui} découvre que ${ob ? ob.nom + " a été abîmé" : "son travail a été abîmé"} volontairement.`, "Sabotage", [o]); o.imprevu = "quelqu'un a volontairement abîmé ton travail, et tu ne sais pas qui"; nouvelleAffaire(`Qui a saboté le travail de ${lui} ?`, [lui], { secret: `C'est ${a.nom}. ${x}` }); }
+    if (pris) dit(`${a.nom} est surpris${e} en plein sabotage contre ${lui}. ${x}`, "Pris sur le fait", [a, ...temoins]); else { dit(`${a.nom} sabote le travail ${de(lui)} sans être vu${e}. ${x}`, "Un sabotage", [a]); dit(`${lui} découvre que ${ob ? ob.nom + " a été abîmé" : "son travail a été abîmé"} volontairement.`, "Sabotage", [o]); o.imprevu = "quelqu'un a volontairement abîmé ton travail, et tu ne sais pas qui"; nouvelleAffaire(`Qui a saboté le travail ${de(lui)} ?`, [lui], { secret: `C'est ${a.nom}. ${x}` }); }
   } else if (c.type === "rumeur" && x) {
     const cible = pioche(S.agents.filter(q => q !== a && q !== o)); const r = nouvelleRumeur(x, {}); apprendre(a, r.id, x); if (cible) { apprendre(cible, r.id, x, { de: a.nom }); cible.imprevu ||= `${a.nom} vient de te raconter ceci : ${court(x, 180)}`; } dit(`${a.nom} fait courir ce bruit${o ? ` sur ${lui}` : ""} : « ${x} »`, "Une rumeur", cible ? [a, cible] : [a]);
   } else if (c.type === "boycott") {

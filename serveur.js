@@ -141,7 +141,7 @@ function adresseLocale(x) {
 const ANNEXE = { faits: 0, rates: 0, muet: 0 };
 async function penserLocal(prompt, a = reglages().annexe) {
   const cle = cleLocale(), r = await fetch(a.url + "/chat/completions", { method: "POST", redirect: "error", signal: AbortSignal.timeout(150000), headers: { "content-type": "application/json", ...(cle ? { authorization: "Bearer " + cle } : {}) },
-    body: JSON.stringify({ model: a.modele, temperature: .7, max_tokens: 6000, stream: false, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: "system", content: "Tu travailles pour une simulation de village, en français correct et simple, tout public. Tu réponds seulement par l'objet JSON demandé, strictement valide." }, { role: "user", content: prompt }] }) });
+    body: JSON.stringify({ model: a.modele, temperature: .8, max_tokens: 6000, stream: false, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: "system", content: "Tu travailles pour une simulation de village, une fiction réaliste pour adultes, en français correct et naturel. Tu réponds seulement par l'objet JSON demandé, strictement valide." }, { role: "user", content: prompt }] }) });
   if (!r.ok) throw erreur(r.status === 401 || r.status === 403 ? "cle" : "echec", "Le modèle local a répondu " + r.status + ".");
   return lireJson(String((await r.json())?.choices?.[0]?.message?.content || "").replace(/^[\s\S]*<\/think>/, ""));
 }
@@ -360,9 +360,9 @@ async function repondre(q, r) {
       }
       if (u.pathname === "/api/penser" && q.method === "POST") {
         const { prompt, modele, effort, annexe } = await corps(q); if (typeof prompt !== "string" || !prompt) return rep(400, { code: "refus" });
-        const B = budget(); if (B.stop) return rep(429, { code: "budget", budget: B });
-        const claude = () => (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low");
-        return longue(async () => ({ r: await (annexe === true && reglages().annexe?.actif ? penserAnnexe(prompt, claude) : claude()), budget: budget() }));
+        const B = budget(), local = !!reglages().annexe?.actif, fini = !!B.stop; if (fini && !local) return rep(429, { code: "budget", budget: B });
+        const claude = async () => { if (fini) throw Object.assign(erreur("budget"), { budget: B }); return (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low"); };
+        return longue(async () => ({ r: await ((annexe === true || fini) && local ? penserAnnexe(prompt, claude) : claude()), budget: budget() }));
       }
       if (u.pathname === "/api/budget") {
         if (q.method === "POST") { const { part, libre: L } = await corps(q); if (L !== undefined) { const h = +L?.heures, p = +L?.plafond; conso().libre = [3, 8, 24, 72].includes(h) && [60, 75, 90].includes(p) ? { fin: Date.now() + h * 36e5, plafond: p / 100 } : null; ecrire(path.join(DONNEES, "conso.json"), conso()); } if ([10, 15, 25, 40].includes(part)) { conso().part = part; ecrire(path.join(DONNEES, "conso.json"), conso()); } }
