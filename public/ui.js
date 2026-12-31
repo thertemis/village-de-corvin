@@ -4,7 +4,7 @@ const lire = k => { try { return localStorage.getItem(k); } catch { return null;
 const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const PLAFOND = 24;                               // heures de village jouées avant de redemander au spectateur
 let enMarche = false, occupe = false, sauter = false, faits = 0, onglet = "journal", vu = 0, charge = false, ecrit = false, sale = false, bulles = {}, vieux = [], attendCorvin = false, erreurChat = "", dernier = performance.now();
-const ONGLETS = ["journal", "habitants", "corvin", "chroniques", "gazette", "culture", "observatoire"]; let rayon = "mots";
+const ONGLETS = ["journal", "habitants", "corvin", "chroniques", "gazette", "culture", "observatoire"]; let rayon = "affaires";
 let ecritJusque = 0, ajour = Promise.resolve();
 
 
@@ -37,7 +37,8 @@ function avancer(f) { f = Math.min(f, 1 - S.frac); if (f <= 0) return; S.frac = 
 function etape(ms) {
   marcher(sauter ? ms * 5 : ms);
   if (S.phase !== "decide" || aRepondu) avancer(ms / (S.rythme * S.pas * 1000));
-  if (occupe) return;
+  // À vitesse normale, une conversation en cours se lit jusqu'au bout avant que chacun reparte.
+  if (occupe || (!sauter && S.rythme >= 1 && ["decide", "attend"].includes(S.phase) && !document.hidden && Object.values(bulles).some(l => l.some(b => b.k === "parole")))) return;
   const faire = (f, apres) => { const v = S; occupe = true; f().then(r => { if (S === v && r !== "stop") S.phase = apres; }).catch(e => { console.error(e); if (S === v) pause("Un incident a arrêté le village. Relancez pour reprendre."); }).finally(() => { occupe = false; if (S === v) { sauver(); rendre(); } }); };
   if (S.phase === "decide") faire(async () => {
     const v = S; await matinee(v); if (S !== v) return "stop"; animer();
@@ -98,7 +99,7 @@ function placer(m) {
   for (let i = 0; i < 8; i++) { const e = $("nm" + i), q = m.agents[i] && personne(i, m.direct ? Infinity : m.t); if (!q) { e.style.display = "none"; $("pense" + i)?.remove(); } else if (e.textContent !== q.nom) e.textContent = q.nom; if (q) e.classList.toggle("passant", !!q.voyage); }
   const film = !!Temps.film, tetes = m.agents.map(a => V3.tete(a, m)), rien = { vu: false };
   m.agents.forEach((a, i) => {
-    const e = $("nm" + a.id), p = tetes[i] || { ...rien }; if (p.vu && !dedans(p)) p.vu = false; e.classList.toggle("dort", a.acte === "dormir" && (m.direct ? arrive(a) : !a.va)); if (film) p.vu = false;
+    const e = $("nm" + a.id), p = { ...(tetes[i] || rien) }; if (p.vu && !dedans(p)) p.vu = false; e.classList.toggle("dort", a.acte === "dormir" && (m.direct ? arrive(a) : !a.va)); if (film) p.vu = false;
     for (let n = 0; n < 4 && p.vu && !libre(p.x, p.y, e.offsetWidth || 60, 21); n++) p.y -= 23; poser(e, p);
     let r = $("pense" + a.id);
     if (S.agents[i]?.reflechit && enMarche && m.direct) { if (!r) { r = document.createElement("div"); r.id = "pense" + a.id; r.className = "pensee attend"; r.textContent = "…"; $("bulles").append(r); } poser(r, p, 34); } else r?.remove();
@@ -111,7 +112,7 @@ function placer(m) {
     if (!c) { el.style.display = "none"; return; } el.decalage = d; boites.push(c.q); el.classList.toggle("loin", Math.abs(c.x - p.x) > w / 2 || c.y > p.y + 4); poser(el, { x: c.x, y: c.y, vu: true });
   }, place = (el, q) => { if (q === "mj") return sansChoc(el, V3.ecran(662, 310, 8.6), 0); const p = tetes[q]; if (!p) return poser(el, rien); sansChoc(el, p, film ? 4 : 32); };
   if (Temps.actif) {
-    const l = Temps.paroles(Temps.t).filter(p => !film || p.k === "parole"), cle = l.map(p => p.qui + p.x).join("|"), z = $("revues"); if (z.dataset.c !== cle) { z.dataset.c = cle; z.replaceChildren(...l.map(p => { const e = document.createElement("div"); e.className = p.k; remplir(e, p.qui, p.x, Temps.t); return e; })); }
+    const l = film ? [] : Temps.paroles(Temps.t), cle = l.map(p => p.qui + p.x).join("|"), z = $("revues"); if (z.dataset.c !== cle) { z.dataset.c = cle; z.replaceChildren(...l.map(p => { const e = document.createElement("div"); e.className = p.k; remplir(e, p.qui, p.x, Temps.t); return e; })); }
     l.forEach((p, i) => place(z.children[i], p.qui));
   } else { const rang = { mj: 0, parole: 1 }; for (const b of Object.values(bulles).map(l => l[0]).filter(b => b?.el).sort((x, y) => (rang[x.k] ?? 2) - (rang[y.k] ?? 2))) place(b.el, b.qui); }
   const l = Object.keys(LIEUX).map(id => { const L = LIEUX[id]; return [id, id === "pre" ? V3.ecran(L.x - 110, 830, 2) : V3.ecran(L.x, RUES[L.r] - 60, HAUTEURS[id] || 7.4)]; }).sort((a, b) => a[1].p - b[1].p);
@@ -284,7 +285,7 @@ window.quitter = () => { finirFilm(); Temps.actif = Temps.joue = false; $("revue
 let cadence = 0;
 V3.avant = dt => {
   if (Temps.actif && Temps.film) filmer(dt);
-  else if (Temps.actif && Temps.joue) { Temps.t += dt * .5 * Temps.vit; if (Temps.t >= minutes()) { Temps.t = minutes(); Temps.joue = false; } if ((cadence += dt) > .25) { cadence = 0; $("temps").textContent = `Rediffusion : jour ${jour(Temps.t)}, ${horloge(Temps.t)}`; frise(); } }
+  else if (Temps.actif && Temps.joue) { Temps.t += dt * Temps.allure(Temps.t) * Temps.vit; if (Temps.t >= minutes()) { Temps.t = minutes(); Temps.joue = false; } if ((cadence += dt) > .25) { cadence = 0; $("temps").textContent = `Rediffusion : jour ${jour(Temps.t)}, ${horloge(Temps.t)}`; frise(); } }
   realiser();
 };
 $("curseur").oninput = e => { const t = +e.target.value; if (Temps.actif && Temps.enregistre(t)) { Temps.t = t; frise(); $("temps").textContent = `Rediffusion : jour ${jour(t)}, ${horloge(t)}`; } };
@@ -296,22 +297,38 @@ $("apres").onclick = () => { const q = reperes.find(x => x > (Temps.actif ? Temp
 $("vitesse").onchange = e => Temps.vit = +e.target.value;
 $("j-avant").onclick = () => revoir(Math.max(450, (jourVu - 2) * 1440 + 390)); $("j-apres").onclick = () => revoir(jourVu * 1440 + 390);
 $("direct").onclick = () => quitter();
-$("liste").onclick = e => { const b = e.target.closest(".revoir"); if (b) revoir(+b.closest("li").dataset.t - .5); };
+$("liste").onclick = e => { const b = e.target.closest(".revoir"); if (!b) return; const t = +b.closest("li").dataset.t; revoir(t - .5).then(() => { const e = Temps.actif && Temps.entrees(t - .1, t + .1).find(e => e.d); if (e) Temps.t = Temps.debut(e) - .1; }); };
 
-// Un film : les plans choisis par Corvin, joués sur l'enregistrement de l'heure.
+// Un film : les plans choisis par Corvin, et chaque conversation de l'heure jouée en entier, réplique par réplique.
+function scenario(c) {
+  const dial = Temps.entrees(c.t, c.t + 59.9).filter(e => e.d?.length > 1 && e.a.length > 1), vus = new Set(), out = [];
+  const jouer = e => { vus.add(e); const d = Temps.debut(e), p = Temps.pasDe(e); e.d.forEach((q, i) => out.push({ t0: d + i * p, t1: d + (i + 1) * p, cible: +q.a, cadrage: ["moyen", "gros_plan", "gros_plan", "moyen", "contre_plongee", "gros_plan"][i % 6], effet: "aucun", n: "", dit: q, e, dur: Math.max(2.6, (q.x.length + (q.g?.length || 0)) * .058 + .9) })); };
+  const entre = e => out.push({ t0: Temps.debut(e), t1: Temps.debut(e), cible: e.l && LIEUX[e.l] ? e.l : "village", cadrage: "moyen", effet: "aucun", n: e.h || "", dur: 3 });
+  const touche = (e, p) => { const d = Temps.debut(e) - c.t; return d < p.m + p.d && d + 14 > p.m && (p.cible === "village" || p.cible === e.l || e.a.includes(p.cible)); };
+  for (const p of c.plans) {
+    for (const e of dial) if (!vus.has(e) && Temps.debut(e) + 14 < c.t + p.m) { entre(e); jouer(e); }
+    const e = dial.find(e => !vus.has(e) && touche(e, p)); if (!e && dial.some(e => vus.has(e) && touche(e, p)) && !p.n) continue;
+    out.push({ t0: c.t + p.m, t1: c.t + p.m + (e ? 0 : p.d), cible: p.cible, cadrage: p.cadrage, effet: p.effet, n: p.n, dur: Math.max(e ? 3 : 4.5, p.n.length * .068 + 1.2) }); if (e) jouer(e);
+  }
+  for (const e of dial) if (!vus.has(e)) { entre(e); jouer(e); }
+  return out;
+}
 async function jouerFilm(c) {
-  if (!c?.plans?.length) return; await revoir(c.t + c.plans[0].m); if (!Temps.actif) return;
-  Temps.film = { c, i: -1, q: 0, dur: 0 }; $("ecran-film").hidden = false; $("carton").textContent = c.h; $("carton-h").textContent = `Jour ${jour(c.t)}, ${horloge(c.t)}`; $("ecran-film").className = "titre"; $("legende").textContent = ""; $("presente").hidden = true; auto = false; $("suivre").value = ""; document.querySelector(".scene").classList.add("film"); V3.filmer({ cible: "village", cadrage: "large", i: 0 });
+  if (!c) return; await revoir(c.t + (c.plans[0]?.m || 0)); if (!Temps.actif) return; const plans = scenario(c); if (!plans.length) return quitter();
+  Temps.film = { c, plans, i: -1, q: 0, dur: 0 }; $("ecran-film").hidden = false; $("carton").textContent = c.h; $("carton-h").textContent = `Jour ${jour(c.t)}, ${horloge(c.t)}`; $("ecran-film").className = "titre"; $("legende").textContent = ""; $("passer").hidden = true; $("presente").hidden = true; auto = false; $("suivre").value = ""; document.querySelector(".scene").classList.add("film"); V3.filmer({ cible: "village", cadrage: "large", i: 0 });
 }
 function filmer(dt) {
   const f = Temps.film; f.q += dt;
-  if (f.i < 0 ? f.q > 3.4 : f.q > f.dur) {
-    f.i++; f.q = 0; const p = f.c.plans[f.i]; if (!p) return quitter();
-    const dit = Temps.entrees(f.c.t + p.m - 16, f.c.t + p.m + p.d).some(e => e.d && Temps.debut(e) < f.c.t + p.m + p.d && Temps.debut(e) + 14 > f.c.t + p.m); f.dur = Math.max(4.5, p.n.length * .068 + 1.2, dit ? p.d * 1.7 : 0);
-    $("ecran-film").className = "effet-" + p.effet; $("legende").textContent = p.n; V3.poserEffet(p.effet); toileEffet(p.effet); V3.filmer({ cible: p.cible, cadrage: p.cadrage, dedans: V3.aInterieur(p.cible) && p.cadrage !== "large" && p.cadrage !== "plongee", i: f.i }); dicter(p.n);
+  if (f.i < 0 ? f.q > 3.4 : f.q > f.plans[f.i].dur) {
+    f.i++; f.q = 0; const p = f.plans[f.i], av = f.plans[f.i - 1]; if (!p) return quitter(); f.dit = p.dit ? { a: +p.dit.a, x: p.dit.x } : null; $("passer").hidden = !p.dit;
+    if (!p.dit || !av?.dit) { $("ecran-film").className = "effet-" + p.effet; V3.poserEffet(p.effet); toileEffet(p.effet); }
+    const L = $("legende"); L.classList.toggle("dit", !!p.dit);
+    if (p.dit) { const n = document.createElement("b"), g = document.createElement("i"); n.textContent = nomA(p.dit.a, p.t0); n.style.color = `color-mix(in srgb, ${TEINTES[p.dit.a] || "#fff"} 55%, #fff)`; g.textContent = p.dit.g ? p.dit.g : ""; L.replaceChildren(n, g, document.createTextNode(p.dit.x)); } else L.textContent = p.n;
+    V3.filmer({ cible: p.cible, cadrage: p.cadrage, dedans: V3.aInterieur(p.cible) && p.cadrage !== "large" && p.cadrage !== "plongee", i: f.i }); if (!p.dit) dicter(p.n);
   }
-  const p = f.c.plans[f.i]; if (p) Temps.t = Math.min(minutes(), f.c.t + p.m + p.d * Math.min(1, f.q / f.dur));
+  const p = f.plans[f.i]; if (p) Temps.t = Math.min(minutes(), p.t0 + (p.t1 - p.t0) * Math.min(.98, f.q / p.dur));
 }
+$("passer").onclick = () => { const f = Temps.film; if (!f) return; const e = f.plans[f.i]?.e; while (e && f.plans[f.i + 1]?.e === e) f.i++; f.q = 1e9; };
 const toileEffet = e => { const t = $("toile"); if (t) t.style.filter = { sepia: "sepia(.75) contrast(1.05)", noir_et_blanc: "grayscale(1) contrast(1.15)", reve: "blur(1px) saturate(1.35) brightness(1.12)", tension: "contrast(1.3) saturate(.65) brightness(.85)", fete: "saturate(1.3) brightness(1.05)" }[e] || ""; };
 function dicter(t) { const s = window.speechSynthesis; if (!s || !$("voix").checked || !t) return; s.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; u.pitch = .7; u.rate = 1.02; const v = s.getVoices().find(q => /^fr/i.test(q.lang)); if (v) u.voice = v; s.speak(u); }
 function finirFilm() { if (!Temps.film) return; Temps.film = null; $("ecran-film").hidden = true; document.querySelector(".scene").classList.remove("film"); V3.poserEffet("aucun"); toileEffet("aucun"); V3.filmer(null); window.speechSynthesis?.cancel(); V3.cadrer(true); }

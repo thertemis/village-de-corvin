@@ -32,10 +32,15 @@ const Temps = {
     for (const i of e.a) { const k = T.k.a[i], v = T.m.find(q => q.i === i && q.l && q.t <= e.t + 1); if (!k || !v || v.l === k.l) continue; const p = { x: LIEUX[k.l].x + (k.p - 1.5) * 58, y: RUES[LIEUX[k.l].r] }; let d = 0, o = [p.x, p.y]; for (const c of chemin(p, v.l, v.p)) { d += Math.hypot(c[0] - o[0], c[1] - o[1]); o = c; } t = Math.max(t, v.t + d / PAS + .3); }
     return Math.min(t, 450 + e.tr * S.pas - 3);
   },
+  // Durée d'une réplique en minutes de village : la conversation tient dans son tour.
+  pasDe: e => Math.max(.02, Math.min(1.6, 14 / e.d.length, (450 + e.tr * S.pas - .2 - Temps.debut(e)) / e.d.length)),
+  // Pendant une conversation, le temps ralentit assez pour que chaque réplique se lise.
+  allure(t) { let v = .5; for (const e of Temps.entrees(t - 30, t)) if (e.d) { const p = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / p); if (i >= 0 && i < e.d.length) v = Math.min(v, p / Math.max(2.2, e.d[i].x.length * .055)); } return v; },
   // Ce qui se dit ou se pense à la minute t.
   paroles(t) {
+    const dit = Temps.film?.dit; if (Temps.film) return dit ? [{ qui: dit.a, x: dit.x, k: "parole" }] : [];
     const out = []; for (const e of Temps.entrees(t - 30, t)) {
-      if (e.d) { const pas = Math.min(1.6, 14 / e.d.length), i = Math.floor((t - Temps.debut(e)) / pas); if (i >= 0 && i < e.d.length) out.push({ qui: +e.d[i].a, x: e.d[i].x, k: "parole" }); }
+      if (e.d) { const pas = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / pas); if (i >= 0 && i < e.d.length) out.push({ qui: +e.d[i].a, x: e.d[i].x, k: "parole" }); }
       else if (e.k === "pensee" && t - e.t < 2.2) out.push({ qui: e.a[0], x: e.x, k: "pensee" });
     } return out.filter((p, i) => p.k === "parole" || !out.some(q => q !== p && q.k === "parole" && q.qui === p.qui));
   },

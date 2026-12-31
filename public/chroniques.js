@@ -1,6 +1,9 @@
 // Chaque heure passée devient une chronique, et si Corvin le veut un petit film. Les jours et les semaines se résument à partir des heures.
 const heureTxt = h => `${String(h % 24).padStart(2, "0")} h`;
-async function chroniquer() {
+let chroEnCours = null;
+// Une seule à la fois : la même heure ne se raconte pas deux fois.
+const chroniquer = () => chroEnCours = (chroEnCours || Promise.resolve()).then(chroniquerTout).catch(e => console.error(e));
+async function chroniquerTout() {
   const v = S, fin = Math.floor(S.base / 60) * 60, C = S.chroniques, der = C.h.at(-1)?.t ?? -1, deb = fin - 60;
   if (deb > der && deb >= 420) await chroniqueHeure(v, deb).catch(e => console.error(e));
   if (S !== v) return;
@@ -13,8 +16,8 @@ async function chroniqueHeure(v, deb) {
   // Une heure calme est résumée sans appel ; Corvin ne met en scène que celles qui le méritent.
   const forts = l.filter(e => (e.k === "discussion" && e.d) || (e.k === "evenement" && e.or !== "r")), poids = forts.reduce((s, e) => s + (e.tetes || e.k === "evenement" ? 2 : 1), 0);
   if (!forts.length && l.length < 3) return;
-  if (poids < 3 || Pont.budget?.eco) { const x = [...forts, ...l.filter(e => e.k === "activite")].slice(0, 4); S.chroniques.h.push({ t: deb, h: court(forts[0]?.h, 80) || "Une heure tranquille", x: court(x.map(e => e.x).join(" "), 500), plans: [] }); if (S.chroniques.h.length > 240) S.chroniques.h.shift(); return dispatchEvent(new CustomEvent("chronique", { detail: {} })); }
   const m = e => Math.max(0, Math.round(Temps.debut(e) - deb));
+  if (poids < 3 || Pont.budget?.eco) { const x = [...forts, ...l.filter(e => e.k === "activite")].slice(0, 4); const plans = forts.filter(e => e.d).slice(0, 4).map(e => ({ m: borne(m(e), 0, 58), d: 4, cible: e.l && LIEUX[e.l] ? e.l : "village", cadrage: "moyen", effet: "aucun", n: e.h || "" })); S.chroniques.h.push({ t: deb, h: court(forts[0]?.h, 80) || "Une heure tranquille", x: court(x.map(e => e.x).join(" "), 700), plans }); if (S.chroniques.h.length > 240) S.chroniques.h.shift(); return dispatchEvent(new CustomEvent("chronique", { detail: {} })); }
   const p = `${PERSO_MJ}
 
 Une heure vient de s'écouler au village (jour ${jour(deb)}, de ${horloge(deb)} à ${horloge(deb + 60)}). Tu en fais une chronique, puis un petit film que le spectateur pourra revoir : tu choisis les moments, la caméra, les effets et ta narration.
@@ -25,9 +28,9 @@ ${l.map(e => `[${m(e)}] ${e.a.map(i => nomA(i, e.t)).join(" et ")}${e.l ? ` (${n
 Chronique précédente : ${S.chroniques.h.at(-1)?.x || "aucune"}
 Fil d'intrigue : ${S.mj.intrigue || "aucun"}
 
-Le film : 4 à 7 plans, dans l'ordre du temps. Chaque plan montre ce qui se passe vraiment à cette minute. Commence large, serre sur l'émotion, garde l'effet fort pour un seul moment. Une conversation se filme pendant qu'elle a lieu (de sa minute de début, sur 10 à 14 minutes).
+Le film : 4 à 7 plans, dans l'ordre du temps. Chaque plan montre ce qui se passe vraiment à cette minute. Commence large, serre sur l'émotion, garde l'effet fort pour un seul moment. Les conversations se jouent d'elles-mêmes, réplique par réplique, à leur minute : donne seulement un plan d'introduction à chacune, sur son lieu, sans raconter ce qui va s'y dire.
 Réponds seulement par un objet JSON :
-{"titre":"6 mots max","resume":"2 à 3 phrases factuelles et vivantes, au passé","montrer":true si l'heure mérite vraiment d'être mise en scène,"plans":[{"minute":0 à 58,"duree":2 à 14,"cible":"prénom, id de lieu, ou village","cadrage":"${Object.keys(CADRAGES).join("|")}","effet":"${EFFETS.join("|")}","narration":"ta voix de conteur, 25 mots max, ou vide pendant un dialogue"}]}
+{"titre":"6 mots max","resume":"2 à 3 phrases factuelles et vivantes, au passé","montrer":true si l'heure mérite vraiment d'être mise en scène,"plans":[{"minute":0 à 58,"duree":2 à 14,"cible":"prénom, id de lieu, ou village","cadrage":"${Object.keys(CADRAGES).join("|")}","effet":"${EFFETS.join("|")}","narration":"ta voix de conteur, 25 mots max, ou vide"}]}
 Ids de lieux : ${Object.keys(LIEUX).join(", ")}, ${S.ville.objets.map(o => o.ou).filter(o => EMPLACEMENTS[o]).join(", ")}`;
   const r = await demander(p); if (S !== v) return;
   const plans = (Array.isArray(r.plans) ? r.plans : []).slice(0, 9).map(q => {

@@ -22,6 +22,10 @@ Réglages > Animation : calme, vivante ou trépidante. Plus le village est anim�
 Réglages > Changer les journaux et flux RSS : le changement compte dès le prochain matin du village.
 Plus il y a d'habitants et de choix, plus le village consomme.
 
+LES HISTOIRES
+Chaque conversation a un enjeu et fait avancer une affaire, jusqu'à son dénouement. Culture > Affaires montre ce qui est
+en suspens et ce qui est réglé, Culture > Écrits garde le texte des lettres et des affiches lues.
+
 LES VOYAGEURS
 Le village compte 2 à 6 habitants. Certains matins, un ou deux voyageurs s'arrêtent un à trois jours chez un habitant,
 avec leur caractère et leurs opinions. Ils peuvent revenir plus tard en se souvenant du village.

@@ -89,7 +89,7 @@ li.tenue{display:block}
 #ecran-film{position:absolute;inset:0;z-index:5;pointer-events:none;color:#fff}#ecran-film::before,#ecran-film::after{content:"";position:absolute;left:0;right:0;height:9%;background:#0d0713}#ecran-film::before{top:0}#ecran-film::after{bottom:0}
 #generique{display:none}.titre #generique{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;padding:0 24px;background:#1c0f2499}#carton{font-size:clamp(30px,4.6vw,54px)}
 #legende{position:absolute;left:50%;transform:translateX(-50%);bottom:12%;width:min(680px,90%);text-align:center;font:600 clamp(17px,1.7vw,22px)/1.35 "Baloo 2",sans-serif;text-shadow:0 0 6px #000,0 1px 3px #000}
-#couper{position:absolute;right:12px;top:calc(9% + 10px);z-index:1;pointer-events:auto;background:#0d0713cc;color:#fff}
+#film-cmd{position:absolute;right:12px;top:calc(9% + 10px);z-index:1;pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#film-cmd button{background:#0d0713cc;color:#fff}#legende.dit{color:#fff;background:#0d0713c9;border-radius:14px;padding:10px 18px 12px;bottom:10.5%;text-wrap:pretty;text-shadow:none}#legende.dit b{display:block;font-size:.85em}#legende.dit i{display:block;font:italic 400 .8em/1.35 "Nunito Sans",sans-serif;opacity:.85}#legende.dit i:empty{display:none}
 .effet-tension{box-shadow:inset 0 0 140px 50px #0d0713}.effet-reve{box-shadow:inset 0 0 120px 40px #fff8}.effet-sepia{box-shadow:inset 0 0 120px 30px #3a2208aa}
 .film .cam,.film #frise,.film #cartes,.film .cadran,.film #sortir,.film #annonce{display:none!important}
 #frise{background:var(--pl);display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--trait);flex-wrap:wrap;font-size:14px}#frise button,#frise select{padding:0 10px;min-height:40px}#frise b{font-variant-numeric:tabular-nums;min-width:96px}
@@ -124,3 +124,4 @@ li.tenue{display:block}
 #libre{display:grid;gap:8px;margin-top:4px}#libre p{margin:0}#l-choix{display:grid;gap:8px}#libre [hidden],#libre[hidden]{display:none}#libre button{justify-self:start}
 #bulles div>b,#revues div>b{display:block;font-size:12px;font-style:normal;line-height:1.3}#bulles .loin::after,#revues .loin::after{display:none}
 #villages{width:min(560px,calc(100vw - 32px))}#vi-liste{list-style:none;margin:12px 0;padding:0;display:grid;max-height:50vh;overflow-y:auto}#vi-liste li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--trait)}#vi-liste .meta{display:block}.lecture #mes{display:none}#cr-neuf{display:contents}#cr-neuf[hidden]{display:none}
+.geste{color:var(--doux);font-size:.94em}.dl .geste{font-style:italic}.fait{margin-top:8px;font-weight:700}

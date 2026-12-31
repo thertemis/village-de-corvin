@@ -56,6 +56,7 @@ const ACTES = {
 };
 
 ACTES.fete = { nom: "fait la fête", inf: "participer à la fête", l: [], e: { relations: 16, bonheur: 18, stress: -12, sommeil: -3 } };
+ACTES.ensemble = { nom: "tient un rendez-vous", inf: "tenir un rendez-vous", l: [], e: { relations: 12, bonheur: 6, sentiments: 4 } };
 ACTES.objet = { nom: "profite d'une nouveauté", inf: "profiter d'une nouveauté", l: [], e: {} };
 const DEHORS = ["place", "parc", "pre"];              // tout le reste a un intérieur
 
