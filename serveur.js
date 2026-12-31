@@ -293,6 +293,11 @@ process.on("unhandledRejection", e => console.error("  Erreur :", e));
 
 const serveur = http.createServer((q, r) => repondre(q, r).catch(e => { console.error("  Erreur :", e); if (!r.headersSent) r.writeHead(500); r.end(); }));
 async function repondre(q, r) {
+  // Certains antivirus coupent une requête locale muette depuis 30 s : une espace toutes les 5 s la garde ouverte. L'erreur voyage alors dans le corps.
+  const longue = async f => {
+    r.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); r.write(" "); const bat = setInterval(() => r.write(" "), 5000);
+    try { r.end(JSON.stringify(await f())); } catch (e) { r.end(JSON.stringify({ erreur: { code: e.code || "echec", message: e.message }, budget: budget() })); } finally { clearInterval(bat); }
+  };
   const rep = (s, v) => { r.writeHead(s, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); r.end(JSON.stringify(v)); };
   // Seule la page servie ici peut parler au serveur, pas un autre site ouvert dans le navigateur.
   if (!hotes().includes(q.headers.host)) return rep(403, { code: "refus" });
@@ -331,21 +336,20 @@ async function repondre(q, r) {
       if (u.pathname === "/api/penser" && q.method === "POST") {
         const { prompt, modele, effort } = await corps(q); if (typeof prompt !== "string" || !prompt) return rep(400, { code: "refus" });
         const B = budget(); if (B.stop) return rep(429, { code: "budget", budget: B });
-        try { const v = await (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low"); return rep(200, { r: v, budget: budget() }); }
-        catch (e) { return rep(500, { code: e.code || "echec", message: e.message, budget: budget() }); }
+        return longue(async () => ({ r: await (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low"), budget: budget() }));
       }
       if (u.pathname === "/api/budget") {
         if (q.method === "POST") { const { part, libre: L } = await corps(q); if (L !== undefined) { const h = +L?.heures, p = +L?.plafond; conso().libre = [3, 8, 24, 72].includes(h) && [60, 75, 90].includes(p) ? { fin: Date.now() + h * 36e5, plafond: p / 100 } : null; ecrire(path.join(DONNEES, "conso.json"), conso()); } if ([10, 15, 25, 40].includes(part)) { conso().part = part; ecrire(path.join(DONNEES, "conso.json"), conso()); } }
         return rep(200, budget());
       }
-      if (u.pathname === "/api/journal" && q.method === "POST") { const c = await corps(q); return rep(200, { articles: await tirerJournal(Array.isArray(c.pref) ? c.pref : [], c.flux), sources: FLUX_BASE.map(f => f.nom) }); }
+      if (u.pathname === "/api/journal" && q.method === "POST") { const c = await corps(q); return longue(async () => ({ articles: await tirerJournal(Array.isArray(c.pref) ? c.pref : [], c.flux), sources: FLUX_BASE.map(f => f.nom) })); }
       if (u.pathname === "/api/essai-flux" && q.method === "POST") { const v = urlOk((await corps(q)).url); return rep(200, { n: v ? (await ouvrirFlux({ nom: v, url: v })).length : 0 }); }
       if (u.pathname === "/api/moteur") {
         if (q.method === "POST") { const c = await corps(q), v = {}; if (typeof c.cle === "string") { const k = c.cle.trim(); if (k && !/^sk-ant-[\w-]{10,300}$/.test(k)) return rep(400, { code: "cle" }); v.cle = k; } if (Number.isFinite(c.plafond)) v.plafond = Math.max(.5, Math.min(500, c.plafond)); if (["api", "claude-code"].includes(c.moteur)) v.moteur = c.moteur; if ((v.moteur || reglages().moteur) === "api" && !(v.cle ?? reglages().cle)) v.moteur = "claude-code"; regler(v); }
         return rep(200, { ...vueMoteur(), budget: budget() });
       }
       if (u.pathname === "/api/partage") {
-        if (q.method === "POST") { const c = await corps(q), p = partage(), id = courant(); if (!id) return rep(400, { code: "refus" }); const w = partVillage(id); if (typeof c.titre === "string") w.titre = propre(c.titre, 80); if (typeof c.auteur === "string") p.auteur = propre(c.auteur, 40); if (typeof c.actif === "boolean") w.actif = c.actif; ecrire(F_PARTAGE, p); if (c.retirer) await retirerPartage(); else if (w.actif) { if (envoi) await envoi; await synchroniser(true); } }
+        if (q.method === "POST") { const c = await corps(q), p = partage(), id = courant(); if (!id) return rep(400, { code: "refus" }); const w = partVillage(id); if (typeof c.titre === "string") w.titre = propre(c.titre, 80); if (typeof c.auteur === "string") p.auteur = propre(c.auteur, 40); if (typeof c.actif === "boolean") w.actif = c.actif; ecrire(F_PARTAGE, p); return longue(async () => { if (c.retirer) await retirerPartage(); else if (w.actif) { if (envoi) await envoi; await synchroniser(true); } return vuePartage(); }); }
         return rep(200, vuePartage());
       }
       return rep(404, {});
