@@ -31,7 +31,7 @@ Une journée de village coûte plusieurs dollars d'équivalent. "Animation : cal
 
 UN MODÈLE LOCAL POUR LES PETITES TÂCHES (facultatif)
 Réglages > Modèle local : un serveur compatible OpenAI sur votre ordinateur (Strata, LM Studio, Ollama...) peut faire
-les votes, les objets et les chroniques des heures sans toucher à votre forfait. S'il s'arrête, Claude prend le relais.
+les votes et les chroniques des heures sans toucher à votre forfait. S'il s'arrête, Claude prend le relais.
 Si ce serveur demande une clé, écrivez STRATA_API=votre clé dans un fichier .env à côté de "Lancer le village.bat".
 
 LES VOYAGEURS

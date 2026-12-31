@@ -127,7 +127,7 @@ async function penserApi(prompt, modele, effort) {
   if (j.stop_reason === "refusal") throw erreur("echec", "Réponse refusée par le modèle.");
   return lireJson((j.content || []).filter(b => b.type === "text").map(b => b.text).join(""));
 }
-// ---------- Modèle local facultatif, pour les tâches annexes (votes, objets, chroniques des heures) ----------
+// ---------- Modèle local facultatif, pour les tâches annexes (votes, chroniques des heures) ----------
 // Tout serveur compatible OpenAI sur cet ordinateur ou ce réseau. La clé est lue dans .env (STRATA_API ou MODELE_LOCAL_API) à chaque appel : elle n'est ni copiée, ni affichée, ni envoyée ailleurs.
 function cleLocale() {
   let t = ""; try { t = fs.readFileSync(path.join(__dirname, ".env"), "utf8"); } catch {}

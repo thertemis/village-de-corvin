@@ -110,7 +110,7 @@ async function sculpter(v, c) {
   const r = await demander(`Dans un petit village de fiction, ${a.nom} (${a.metier}, ${a.reve}) fabrique : ${c.nom}. ${c.idee}
 
 Sculpte cette chose avec des formes simples, en mètres, y vers le haut, sol à y=0, façade vers +z, dans un carré de 3 mètres. 8 à 24 pièces : {"forme":"${FORMES.join("|")}","pos":[x,y,z] du CENTRE,"taille":[largeur,hauteur,profondeur],"rot":[degrés x,y,z],"couleur":"#rrggbb","lumineux":true ou false}. Les pièces se touchent, rien ne flotte, la silhouette se reconnaît de loin, couleurs franches.${c.type === "commerce" ? " C'est un petit commerce : prévois un étal ou une enseigne." : ""} Le résultat a le charme du fait main.
-Réponds seulement par un objet JSON : {"nom":"...","description":"1 phrase","usage":"verbe à l'infinitif décrivant ce qu'on en fait","effets":{"besoin":-12 à 12} (besoins : ${Object.keys(BESOINS).join(", ")} ; faim et stress : haut = mauvais),"pieces":[...]}`, false, "low", true);
+Réponds seulement par un objet JSON : {"nom":"...","description":"1 phrase","usage":"verbe à l'infinitif décrivant ce qu'on en fait","effets":{"besoin":-12 à 12} (besoins : ${Object.keys(BESOINS).join(", ")} ; faim et stress : haut = mauvais),"pieces":[...]}`);
   if (S !== v) return; const o = objetValide(r); if (!o) { a.argent += PRIX_CREATION[c.type]; return; }
   o.nom = c.nom || o.nom; o.prix = c.prix; batirPour(a, o, c.type === "commerce" ? `${a.nom} ouvre ${o.nom}. ${c.idee} Prix : ${c.prix} pièces.` : `${a.nom} a fabriqué ${o.nom}. ${c.idee}`, c.lieu);
 }
