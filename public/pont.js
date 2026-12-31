@@ -7,5 +7,6 @@ const Pont = {
     let j; try { j = await r.json(); } catch { throw { code: "serveur" }; } if (j?.budget) Pont.suivre(j.budget); if (!r.ok) throw j; if (j?.erreur) throw { ...j.erreur, budget: j.budget }; return j;
   },
   suivre(b) { Pont.budget = b; dispatchEvent(new Event("budget")); },
-  penser: async (prompt, effort) => (await Pont.appel("penser", "POST", { prompt, modele: Pont.modele, effort })).r,
+  annexe: false,                                                  // un modèle local fait les petites tâches
+  penser: async (prompt, effort, annexe) => (await Pont.appel("penser", "POST", { prompt, modele: Pont.modele, effort, annexe: annexe === true })).r,
 };

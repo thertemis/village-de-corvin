@@ -32,7 +32,7 @@ Le film : 4 à 7 plans, dans l'ordre du temps. Chaque plan montre ce qui se pass
 Réponds seulement par un objet JSON :
 {"titre":"6 mots max","resume":"2 à 3 phrases factuelles et vivantes, au passé","montrer":true si l'heure mérite vraiment d'être mise en scène,"plans":[{"minute":0 à 58,"duree":2 à 14,"cible":"prénom, id de lieu, ou village","cadrage":"${Object.keys(CADRAGES).join("|")}","effet":"${EFFETS.join("|")}","narration":"ta voix de conteur, 25 mots max, ou vide"}]}
 Ids de lieux : ${Object.keys(LIEUX).join(", ")}, ${S.ville.objets.map(o => o.ou).filter(o => EMPLACEMENTS[o]).join(", ")}`;
-  const r = await demander(p); if (S !== v) return;
+  const r = await demander(p, false, "low", true); if (S !== v) return;
   const plans = (Array.isArray(r.plans) ? r.plans : []).slice(0, 9).map(q => {
     const a = S.agents.find(o => o.nom === q?.cible), cible = a ? a.id : LIEUX[q?.cible] || EMPLACEMENTS[q?.cible] ? q.cible : "village", m = borne(nombre(q?.minute), 0, 58);
     return { m, d: borne(nombre(q?.duree, 5), 1.5, Math.min(15, 60 - m)), cible, cadrage: CADRAGES[q?.cadrage] ? q.cadrage : "moyen", effet: EFFETS.includes(q?.effet) ? q.effet : "aucun", n: court(q?.narration, 240) };

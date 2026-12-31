@@ -42,9 +42,12 @@ function etape(ms) {
   const faire = (f, apres) => { const v = S; occupe = true; f().then(r => { if (S === v && r !== "stop") S.phase = apres; }).catch(e => { console.error(e); if (S === v) pause("Un incident a arrêté le village. Relancez pour reprendre."); }).finally(() => { occupe = false; if (S === v) { sauver(); rendre(); } }); };
   if (S.phase === "decide") faire(async () => {
     const v = S; await matinee(v); if (S !== v) return "stop"; animer();
-    const r = await Promise.all(S.agents.filter(a => a.decide !== S.tour).map(decider));
-    if (r.includes("stop")) return "stop";
+    // Au réveil, chacun prépare sa journée de son côté. Ensuite, on agit l'un après l'autre : le suivant décide après avoir vu les précédents.
+    const r = (await Promise.all(S.agents.filter(a => a.decide !== S.tour && a.planJ !== jour(minutes()) && !nuit()).map(decider)));
+    if (S !== v || r.includes("stop")) return "stop";
+    for (let a; a = suivantAAgir();) { const x = await decider(a); if (S !== v || x === "stop") return "stop"; a.decide = S.tour; r.push(x); }
     if (r.length > 1 && r.every(x => x === "repli")) { pause("Claude Code n'a répondu à aucun habitant. Relancez pour réessayer."); }
+    rejoindre();
   }, "marche");
   else if (S.phase === "marche") { if (S.agents.every(arrive)) S.phase = "parle"; }
   else if (S.phase === "parle") faire(rencontres, "maitre");
@@ -76,11 +79,6 @@ addEventListener("visibilitychange", () => document.hidden && enMarche && sauver
 
 // ---------- Bulles ----------
 // Un long texte se lit en plusieurs bulles, coupées entre deux phrases plutôt qu'au milieu d'un mot.
-function morceaux(t, n) {
-  const out = []; let c = "";
-  for (const mot of String(t).trim().split(/\s+/)) { if (c && c.length + mot.length + 1 > n) { const i = Math.max(...[". ", "! ", "? ", "… "].map(f => c.lastIndexOf(f))); if (i > n * .4) { out.push(c.slice(0, i + 1)); c = c.slice(i + 2); } else { out.push(c + " …"); c = ""; } } c += (c ? " " : "") + mot; }
-  if (c) out.push(c); return out;
-}
 window.dire = (qui, x, k, lieu) => { if (Temps.actif) return; const q = lieu || qui, vide = !bulles[q]?.length; (bulles[q] ||= []).push(...morceaux(x, k === "mj" ? 170 : 150).map(x => ({ qui, x, k }))); if (vide) montrer(q); };
 function remplir(el, qui, x, t) { const n = document.createElement("b"); n.textContent = qui === "mj" ? "Maître Corvin" : nomA(qui, t); if (qui !== "mj") n.style.color = `color-mix(in srgb, ${TEINTES[qui]} 72%, #1c1020)`; el.replaceChildren(n, document.createTextNode(x)); }
 function montrer(q) {
@@ -149,7 +147,7 @@ function rendre() {
 const mal = (a, k) => BESOINS[k].inv ? a.b[k] : 100 - a.b[k];
 function fiche_() {
   const a = S.agents[vu], K = a.skin, im = V3.images[a.id], T = TEINTES[a.id], li = t => t.map(x => `<li>${esc(x)}</li>`).join("");
-  const h = `<h2>${esc(a.nom)}</h2><p>${esc(a.metier)}, ${a.age} ans, ${Math.round(a.argent)} pièces en poche. Rêve : ${esc(a.reve)}. Manie : ${esc(a.manie)}.${a.voyage ? "" : ` Au fond, ${esc(a.interet)}.`}</p>
+  const h = `<h2>${esc(a.nom)}</h2><p>${esc(a.metier)}, ${a.age} ans, ${Math.round(a.argent)} pièces en poche. Rêve : ${esc(a.reve)}.${a.projet?.but ? ` Projet : ${esc(a.projet.but)}.${a.projet.etape ? ` Prochaine étape : ${esc(a.projet.etape)}.` : ""}` : ""} Manie : ${esc(a.manie)}.${a.voyage ? "" : ` Au fond, ${esc(a.interet)}.`}</p>
   ${a.voyage ? `<p><b>De passage</b> jusqu'au matin du jour ${+a.voyage.fin}, chez ${esc(S.agents[a.voyage.hote]?.nom || "un habitant")}. Vient ${esc(a.voyage.de)} pour ${esc(a.voyage.but)}. ${esc(a.nom)} ${esc(a.voyage.idee)}.</p>` : ""}
   ${a.maladie ? `<p><b style="color:var(--rouge)">Malade : ${esc(a.maladie.nom)}</b></p>` : ""}
   ${a.pensee ? `<p class="dit">${esc(a.pensee)}</p>` : ""}
@@ -302,7 +300,7 @@ $("liste").onclick = e => { const b = e.target.closest(".revoir"); if (!b) retur
 // Un film : les plans choisis par Corvin, et chaque conversation de l'heure jouée en entier, réplique par réplique.
 function scenario(c) {
   const dial = Temps.entrees(c.t, c.t + 59.9).filter(e => e.d?.length > 1 && e.a.length > 1), vus = new Set(), out = [];
-  const jouer = e => { vus.add(e); const d = Temps.debut(e), p = Temps.pasDe(e); e.d.forEach((q, i) => out.push({ t0: d + i * p, t1: d + (i + 1) * p, cible: +q.a, cadrage: ["moyen", "gros_plan", "gros_plan", "moyen", "contre_plongee", "gros_plan"][i % 6], effet: "aucun", n: "", dit: q, e, dur: Math.max(2.6, (q.x.length + (q.g?.length || 0)) * .058 + .9) })); };
+  const jouer = e => { vus.add(e); const d = Temps.debut(e), p = Temps.pasDe(e); e.d.forEach((q0, i) => morceaux(q0.x, 230).forEach((x, k, M) => { const q = { a: q0.a, x, g: k ? "" : q0.g }; out.push({ t0: d + (i + k / M.length) * p, t1: d + (i + (k + 1) / M.length) * p, cible: +q.a, cadrage: ["moyen", "gros_plan", "gros_plan", "moyen", "contre_plongee", "gros_plan"][i % 6], effet: "aucun", n: "", dit: q, e, dur: Math.max(2.6, (q.x.length + (q.g?.length || 0)) * .058 + .9) }); })); };
   const entre = e => out.push({ t0: Temps.debut(e), t1: Temps.debut(e), cible: e.l && LIEUX[e.l] ? e.l : "village", cadrage: "moyen", effet: "aucun", n: e.h || "", dur: 3 });
   const touche = (e, p) => { const d = Temps.debut(e) - c.t; return d < p.m + p.d && d + 14 > p.m && (p.cible === "village" || p.cible === e.l || e.a.includes(p.cible)); };
   for (const p of c.plans) {
@@ -390,6 +388,19 @@ let moteur = null; function vueMoteur(m) { moteur = m; $("moteur").value = m.mot
 $("moteur").onchange = async e => { $("e-moteur").textContent = ""; if (e.target.value === "api") { $("f-cle").hidden = false; $("e-moteur").textContent = "Rien ne change tant que vous n'avez pas validé une clé."; return; } try { vueMoteur(await Pont.appel("moteur", "POST", { moteur: "claude-code" })); $("e-moteur").textContent = "Les habitants pensent avec Claude Code."; } catch { avis(FATALES.serveur); } };
 $("f-cle").onsubmit = async e => { e.preventDefault(); const cle = $("cle").value.trim(); if (!cle && !moteur?.cle) return $("e-moteur").textContent = "Collez d'abord votre clé."; try { vueMoteur(await Pont.appel("moteur", "POST", { moteur: "api", plafond: +$("plafond").value, ...(cle ? { cle } : {}) })); $("cle").value = ""; $("e-moteur").textContent = "Les habitants pensent avec votre clé API."; } catch (x) { $("e-moteur").textContent = x.code === "cle" ? "Cette clé n'a pas la bonne forme : elle commence par sk-ant-." : FATALES.serveur; } };
 
+function vueAnnexe(a) {
+  Pont.annexe = !!a.actif; if (document.activeElement !== $("a-url")) $("a-url").value = a.url; if (document.activeElement !== $("a-modele")) $("a-modele").value = a.modele; $("a-non").hidden = !a.actif;
+  $("e-annexe").textContent = !a.actif ? "Pas utilisé : Claude fait tout." : `Utilisé. ${a.faits} tâche${a.faits > 1 ? "s" : ""} faite${a.faits > 1 ? "s" : ""} depuis le lancement${a.rates ? `, ${a.rates} reprise${a.rates > 1 ? "s" : ""} par Claude` : ""}.${a.muet ? " Il ne répond pas en ce moment : Claude prend le relais." : ""}`;
+}
+$("f-annexe").onsubmit = async e => {
+  e.preventDefault(); $("a-oui").disabled = true; $("e-annexe").textContent = "Essai en cours. Le premier chargement d'un modèle peut prendre une minute…";
+  try { const a = await Pont.appel("annexe", "POST", { url: $("a-url").value, modele: $("a-modele").value }); vueAnnexe(a); $("e-annexe").textContent = `Le modèle a répondu « ${a.dit} » en ${a.duree} s. Il fait maintenant les tâches annexes.`; }
+  catch (x) { $("e-annexe").textContent = { adresse: "Adresse ou modèle non valable. L'adresse doit être sur cet ordinateur ou votre réseau.", meme_port: "Cette adresse est celle du village lui-même. Donnez le port de votre serveur de modèles.", cle: "Le serveur refuse la clé. Vérifiez STRATA_API dans le fichier .env.", invalid_json: "Le modèle a répondu, mais pas dans le format demandé." }[x.code] || "Le modèle local ne répond pas. Vérifiez qu'il est lancé."; }
+  $("a-oui").disabled = false;
+};
+$("a-non").onclick = async () => { try { vueAnnexe(await Pont.appel("annexe", "POST", { actif: false })); } catch { avis(FATALES.serveur); } };
+$("d-annexe").ontoggle = () => { if ($("d-annexe").open) Pont.appel("annexe").then(vueAnnexe).catch(() => {}); };
+
 // ---------- Site commun ----------
 function vuePartage(p) {
   if (!$("p-titre").value) $("p-titre").value = p.titre || S.nom; $("p-auteur").value ||= p.auteur; $("p-publier").disabled = !p.pret; $("p-publier").textContent = p.actif ? "Envoyer maintenant" : "Publier ce village"; $("p-arreter").hidden = !p.actif; $("p-retirer").hidden = !p.t;
@@ -451,7 +462,7 @@ async function demarrer() {
   try { s = await Pont.appel("etat"); charge = true; if (!(await Pont.appel("sante")).claude) avis(FATALES.introuvable); } catch (e) { if (Pont.lecture) { console.error(e); $("temps").textContent = ""; $("accueil").hidden = true; return avis(e?.code === "absent" ? "Ce village n'est plus en ligne." : "Ce village n'a pas pu être lu. Réessayez dans un instant."); } return avis(FATALES.serveur); }
   S = s?.v === 1 ? completer(s) : nouveauVillage(); ecritJusque = S.tour; if (!S.cles[S.tour]) poserCle(); $("modele").value = Pont.modele = S.modele || "sonnet"; tout();
   if (Pont.lecture) return;
-  Pont.appel("moteur").then(vueMoteur).catch(() => {}); Pont.appel("partage").then(vuePartage).catch(() => {});
+  Pont.appel("moteur").then(vueMoteur).catch(() => {}); Pont.appel("annexe").then(vueAnnexe).catch(() => {}); Pont.appel("partage").then(vuePartage).catch(() => {});
 }
 function ouvrirSansRendu(o) { onglet = ONGLETS.includes(o) ? o : "journal"; for (const k of ONGLETS) { $("p-" + k).hidden = k !== onglet; $("t-" + k).setAttribute("aria-selected", k === onglet); } }
 demarrer();

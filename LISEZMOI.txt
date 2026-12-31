@@ -23,8 +23,16 @@ Réglages > Changer les journaux et flux RSS : le changement compte dès le proc
 Plus il y a d'habitants et de choix, plus le village consomme.
 
 LES HISTOIRES
-Chaque conversation a un enjeu et fait avancer une affaire, jusqu'à son dénouement. Culture > Affaires montre ce qui est
-en suspens et ce qui est réglé, Culture > Écrits garde le texte des lettres et des affiches lues.
+Les habitants agissent l'un après l'autre : chacun décide après avoir vu ce que les autres viennent de faire.
+Dans une conversation, chacun parle à son tour, avec ses seuls souvenirs. Elle dure tant qu'il y a quelque chose à dire.
+Elle est ensuite relue, puis les faits, les promesses, les objets et les pièces échangés sont notés pour la suite.
+Culture > Affaires montre ce qui est en suspens, Culture > Écrits garde le texte des lettres et des affiches lues.
+Une journée de village coûte plusieurs dollars d'équivalent. "Animation : calme" ou moins d'habitants la rendent plus légère.
+
+UN MODÈLE LOCAL POUR LES PETITES TÂCHES (facultatif)
+Réglages > Modèle local : un serveur compatible OpenAI sur votre ordinateur (Strata, LM Studio, Ollama...) peut faire
+les votes, les objets et les chroniques des heures sans toucher à votre forfait. S'il s'arrête, Claude prend le relais.
+Si ce serveur demande une clé, écrivez STRATA_API=votre clé dans un fichier .env à côté de "Lancer le village.bat".
 
 LES VOYAGEURS
 Le village compte 2 à 6 habitants. Certains matins, un ou deux voyageurs s'arrêtent un à trois jours chez un habitant,

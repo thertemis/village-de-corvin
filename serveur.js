@@ -4,7 +4,7 @@
 "use strict";
 const http = require("http"), zlib = require("zlib"), crypto = require("crypto"), fs = require("fs"), path = require("path"), os = require("os");
 const { spawn, spawnSync } = require("child_process");
-let PORT = +process.env.PORT || 47831;
+let PORT = +process.env.PORT || 47860;
 const WIN = process.platform === "win32";
 const PUBLIC = path.join(__dirname, "public"), DONNEES = process.env.VILLAGE_DONNEES || path.join(__dirname, "donnees");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
@@ -15,7 +15,7 @@ fs.mkdirSync(DONNEES, { recursive: true });
 const VIDE = fs.mkdtempSync(path.join(os.tmpdir(), "village-corvin-"));
 // On retire toute clé API de l'environnement : seul l'abonnement connecté à Claude Code sert.
 const ENV = { ...process.env };
-for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"]) delete ENV[k];
+for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "STRATA_API", "MODELE_LOCAL_API"]) delete ENV[k];
 
 function trouverClaude() {
   if (process.env.VILLAGE_CLAUDE) return process.env.VILLAGE_CLAUDE;
@@ -127,6 +127,31 @@ async function penserApi(prompt, modele, effort) {
   if (j.stop_reason === "refusal") throw erreur("echec", "Réponse refusée par le modèle.");
   return lireJson((j.content || []).filter(b => b.type === "text").map(b => b.text).join(""));
 }
+// ---------- Modèle local facultatif, pour les tâches annexes (votes, objets, chroniques des heures) ----------
+// Tout serveur compatible OpenAI sur cet ordinateur ou ce réseau. La clé est lue dans .env (STRATA_API ou MODELE_LOCAL_API) à chaque appel : elle n'est ni copiée, ni affichée, ni envoyée ailleurs.
+function cleLocale() {
+  let t = ""; try { t = fs.readFileSync(path.join(__dirname, ".env"), "utf8"); } catch {}
+  for (const n of ["MODELE_LOCAL_API", "STRATA_API"]) { const v = process.env[n] || new RegExp(`^\\s*(?:export\\s+)?${n}\\s*=\\s*(.*)$`, "m").exec(t)?.[1]; if (v?.trim()) return v.trim().replace(/^(["'])(.*)\1$/, "$2"); } return "";
+}
+function adresseLocale(x) {
+  let u; try { u = new URL(String(x || "").trim()); } catch { return ""; } const h = u.hostname;
+  if (!/^https?:$/.test(u.protocol) || u.username || !(h === "localhost" || h === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(h) || /^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h) || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h))) return "";
+  return u.origin + u.pathname.replace(/\/(chat\/completions)?\/?$/, "");
+}
+const ANNEXE = { faits: 0, rates: 0, muet: 0 };
+async function penserLocal(prompt, a = reglages().annexe) {
+  const cle = cleLocale(), r = await fetch(a.url + "/chat/completions", { method: "POST", redirect: "error", signal: AbortSignal.timeout(150000), headers: { "content-type": "application/json", ...(cle ? { authorization: "Bearer " + cle } : {}) },
+    body: JSON.stringify({ model: a.modele, temperature: .7, max_tokens: 6000, stream: false, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: "system", content: "Tu travailles pour une simulation de village, en français correct et simple, tout public. Tu réponds seulement par l'objet JSON demandé, strictement valide." }, { role: "user", content: prompt }] }) });
+  if (!r.ok) throw erreur(r.status === 401 || r.status === 403 ? "cle" : "echec", "Le modèle local a répondu " + r.status + ".");
+  return lireJson(String((await r.json())?.choices?.[0]?.message?.content || "").replace(/^[\s\S]*<\/think>/, ""));
+}
+// Si le modèle local est éteint ou illisible, Claude prend le relais : le village ne s'arrête pas pour autant.
+async function penserAnnexe(prompt, repli) {
+  if (ANNEXE.muet > Date.now()) return repli();
+  try { const v = await penserLocal(prompt); ANNEXE.faits++; return v; }
+  catch (e) { ANNEXE.rates++; if (e.code !== "invalid_json") { ANNEXE.muet = Date.now() + 5 * 6e4; console.log("  Le modèle local ne répond pas. Claude prend le relais pendant cinq minutes."); } return repli(); }
+}
+const vueAnnexe = () => { const a = reglages().annexe; return { url: a?.url || "", modele: a?.modele || "", actif: !!a?.actif, cle: !!cleLocale(), faits: ANNEXE.faits, rates: ANNEXE.rates, muet: ANNEXE.muet > Date.now() }; };
 const pauseMs = ms => new Promise(ok => setTimeout(ok, ms));
 
 // ---------- Part du forfait ----------
@@ -334,9 +359,10 @@ async function repondre(q, r) {
         return rep(200, { tours, villes });
       }
       if (u.pathname === "/api/penser" && q.method === "POST") {
-        const { prompt, modele, effort } = await corps(q); if (typeof prompt !== "string" || !prompt) return rep(400, { code: "refus" });
+        const { prompt, modele, effort, annexe } = await corps(q); if (typeof prompt !== "string" || !prompt) return rep(400, { code: "refus" });
         const B = budget(); if (B.stop) return rep(429, { code: "budget", budget: B });
-        return longue(async () => ({ r: await (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low"), budget: budget() }));
+        const claude = () => (parApi() ? penserApi : penser)(prompt, B.eco ? "haiku" : MODELES.includes(modele) ? modele : "sonnet", effort === "medium" && !B.eco ? "medium" : "low");
+        return longue(async () => ({ r: await (annexe === true && reglages().annexe?.actif ? penserAnnexe(prompt, claude) : claude()), budget: budget() }));
       }
       if (u.pathname === "/api/budget") {
         if (q.method === "POST") { const { part, libre: L } = await corps(q); if (L !== undefined) { const h = +L?.heures, p = +L?.plafond; conso().libre = [3, 8, 24, 72].includes(h) && [60, 75, 90].includes(p) ? { fin: Date.now() + h * 36e5, plafond: p / 100 } : null; ecrire(path.join(DONNEES, "conso.json"), conso()); } if ([10, 15, 25, 40].includes(part)) { conso().part = part; ecrire(path.join(DONNEES, "conso.json"), conso()); } }
@@ -347,6 +373,15 @@ async function repondre(q, r) {
       if (u.pathname === "/api/moteur") {
         if (q.method === "POST") { const c = await corps(q), v = {}; if (typeof c.cle === "string") { const k = c.cle.trim(); if (k && !/^sk-ant-[\w-]{10,300}$/.test(k)) return rep(400, { code: "cle" }); v.cle = k; } if (Number.isFinite(c.plafond)) v.plafond = Math.max(.5, Math.min(500, c.plafond)); if (["api", "claude-code"].includes(c.moteur)) v.moteur = c.moteur; if ((v.moteur || reglages().moteur) === "api" && !(v.cle ?? reglages().cle)) v.moteur = "claude-code"; regler(v); }
         return rep(200, { ...vueMoteur(), budget: budget() });
+      }
+      if (u.pathname === "/api/annexe") {
+        if (q.method === "POST") {
+          const c = await corps(q); if (c.actif === false) { regler({ annexe: { ...reglages().annexe, actif: false } }); return rep(200, vueAnnexe()); }
+          const a = { url: adresseLocale(c.url), modele: propre(c.modele, 160), actif: true }; if (!a.url || !a.modele) return rep(400, { code: "adresse" });
+          if (new URL(a.url).port === String(PORT)) return rep(400, { code: "meme_port" });
+          return longue(async () => { const t = Date.now(), v = await penserLocal('Réponds seulement par cet objet JSON : {"bonjour": "un mot de bienvenue en français"}', a); if (typeof v.bonjour !== "string") throw erreur("echec", "Réponse inattendue."); regler({ annexe: a }); ANNEXE.muet = 0; return { ...vueAnnexe(), duree: Math.round((Date.now() - t) / 1000), dit: propre(v.bonjour, 80) }; });
+        }
+        return rep(200, vueAnnexe());
       }
       if (u.pathname === "/api/partage") {
         if (q.method === "POST") { const c = await corps(q), p = partage(), id = courant(); if (!id) return rep(400, { code: "refus" }); const w = partVillage(id); if (typeof c.titre === "string") w.titre = propre(c.titre, 80); if (typeof c.auteur === "string") p.auteur = propre(c.auteur, 40); if (typeof c.actif === "boolean") w.actif = c.actif; ecrire(F_PARTAGE, p); return longue(async () => { if (c.retirer) await retirerPartage(); else if (w.actif) { if (envoi) await envoi; await synchroniser(true); } return vuePartage(); }); }

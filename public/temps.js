@@ -1,5 +1,11 @@
 // Revoir le passé : lit l'enregistrement et reconstitue le village à n'importe quelle minute.
 const tourDe = t => Math.floor((t - 450) / S.pas) + 1, PAS = 250;   // PAS : unités de carte parcourues par minute de village
+// Une longue réplique s'affiche par morceaux, coupés aux fins de phrase.
+function morceaux(t, n) {
+  const out = []; let c = "";
+  for (const mot of String(t).trim().split(/\s+/)) { if (c && c.length + mot.length + 1 > n) { const i = Math.max(...[". ", "! ", "? ", "… "].map(f => c.lastIndexOf(f))); if (i > n * .4) { out.push(c.slice(0, i + 1)); c = c.slice(i + 2); } else { out.push(c + " …"); c = ""; } } c += (c ? " " : "") + mot; }
+  if (c) out.push(c); return out;
+}
 const Temps = {
   actif: false, joue: false, t: 0, vit: 1, h: { tours: {}, villes: {} }, film: null, reprise: false,
   async charger(de, a) {                                         // minutes de village
@@ -40,7 +46,7 @@ const Temps = {
   paroles(t) {
     const dit = Temps.film?.dit; if (Temps.film) return dit ? [{ qui: dit.a, x: dit.x, k: "parole" }] : [];
     const out = []; for (const e of Temps.entrees(t - 30, t + 4)) {
-      if (e.d) { const pas = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / pas); if (i >= 0 && i < e.d.length) out.push({ qui: +e.d[i].a, x: e.d[i].x, k: "parole" }); }
+      if (e.d) { const pas = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / pas); if (i >= 0 && i < e.d.length) { const M = morceaux(e.d[i].x, 170), f = (t - Temps.debut(e)) / pas - i; out.push({ qui: +e.d[i].a, x: M[Math.min(M.length - 1, Math.floor(f * M.length))], k: "parole" }); } }
       else if (e.k === "pensee" && t >= e.t && t - e.t < 2.2) out.push({ qui: e.a[0], x: e.x, k: "pensee" });
     } return out.filter((p, i) => p.k === "parole" || !out.some(q => q !== p && q.k === "parole" && q.qui === p.qui));
   },

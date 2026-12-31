@@ -11,16 +11,18 @@ const FATALES = {
   serveur: "Le serveur du village ne répond plus. Relancez « Lancer le village.bat », puis cliquez sur Lancer.",
 };
 
-// Deux appels à la fois ; la conversation avec le spectateur passe devant.
-const file = []; let actifs = 0;
-function demander(prompt, urgent, effort) {
+// Deux appels à la fois ; la conversation avec le spectateur passe devant. Un modèle local, s'il existe, a sa propre file.
+const file = []; let actifs = 0, fileLocale = Promise.resolve();
+function demander(prompt, urgent, effort, annexe) {
+  prompt = prompt.replace(/([^.])\.\.(?!\.)/g, "$1.");
+  if (annexe && Pont.annexe) { const s = S; return fileLocale = fileLocale.catch(() => {}).then(() => { s.appels++; return Pont.penser(prompt, effort, true); }).then(valide); }
   return new Promise((ok, ko) => { file[urgent ? "unshift" : "push"]({ prompt, ok, ko, effort }); suivant(); });
 }
+function valide(r) { aRepondu = true; if (r && typeof r === "object" && !Array.isArray(r)) return r; throw { code: "invalid_json" }; }
 function suivant() {
   while (actifs < 2 && file.length) {
-    const { prompt, ok, ko, effort } = file.shift(); actifs++;
-    const s = S; s.appels++;
-    Pont.penser(prompt, effort).then(r => { aRepondu = true; r && typeof r === "object" && !Array.isArray(r) ? ok(r) : ko({ code: "invalid_json" }); }, ko).finally(() => { actifs--; suivant(); });
+    const { prompt, ok, ko, effort } = file.shift(); actifs++; S.appels++;
+    Pont.penser(prompt, effort).then(valide).then(ok, ko).finally(() => { actifs--; suivant(); });
   }
 }
 function fatale(e) {
@@ -42,26 +44,25 @@ const quand = () => `jour ${jour(minutes())}, ${horloge(minutes())}${nuit() ? " 
 const villeTexte = () => S.ville.objets.map(o => `${o.nom} (${ouEst(o)}${o.x ? " : " + o.x : ""})`).join(" ; ") || "rien de particulier";
 const nouvelles = (a, n) => S.journal.filter(e => (e.k === "evenement" || e.k === "regle") && e.tr >= S.tour - n && connait(a, e)).slice(-6).map(e => `- ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "- rien de notable";
 const saitDe = (a, n = 6) => a.sait.slice(-n).map(q => `[${q.r}] ${q.x} (${q.de ? `tenu de ${q.de}` : q.lu ? `lu dans ${q.lu}` : "vu de ses yeux"})`).join("\n") || "rien de particulier";
-const fiche = a => `${a.nom}, ${a.age} ans, ${a.g ? "homme" : "femme"}, ${a.metier}.${a.voyage ? ` DE PASSAGE au village jusqu'au matin du jour ${a.voyage.fin}, logé${a.g ? "" : "e"} chez ${S.agents[a.voyage.hote]?.nom}. Vient ${a.voyage.de}, pour ${a.voyage.but}. Ses idées : ${a.voyage.idee}. Ne vote pas et ne propose pas de loi.` : a.depuis > 1 ? ` Installé${a.g ? "" : "e"} au village depuis le jour ${a.depuis}.` : ""} Rêve : ${a.reve}. Manie : ${a.manie}.${a.voyage ? "" : ` Au fond, ${a.interet}.`}
-Caractère : ${traitsDe(a)}.
-Humeur : ${a.emotion}. État : ${etatDe(a)}.${a.maladie ? ` Malade : ${a.maladie.nom} (gravité ${a.maladie.g}/3).` : ""}
-Bourse : ${Math.round(a.argent)} pièces. Objets : ${a.objets.join(", ") || "aucun"}. Porte : ${a.tenue} (${descTenue(a.skin)}).
-Liens : ${liensDe(a)}.
-Priorités : ${a.priorites.join(" ; ") || "à définir"}. Stratégie : ${a.strategie || "à définir"}.
-Ce qui a marqué ${a.nom} : ${a.durables.join(" ") || "rien encore"}
-Engagements pris : ${a.engagements.filter(e => minutes() - e.t < 2160).map(e => `[j${jour(e.t)} ${horloge(e.t)}] ${e.x}`).join(" ; ") || "aucun"}.
-Ce qui reste en suspens pour ${a.nom} : ${affairesDe(a).slice(-4).map(affaireTexte).join(" ; ") || "rien"}.
-Où en sont ses relations : ${S.agents.filter(o => a.fils[o.id]).map(o => `${o.nom} : ${a.fils[o.id].st ? `(${a.fils[o.id].st}) ` : ""}${a.fils[o.id].x}`).join(" ; ") || "rien de noué"}.
-Souvenirs récents : ${a.souvenirs.slice(-9).map(s => `[j${jour(s.t)} ${horloge(s.t)}] ${s.x}`).join(" ") || "aucun, tu viens d'emménager"}`;
+const fiche = a => `${portrait(a)}
+Penchant : ${a.voyage ? "voir ses idées" : `c'est quelqu'un qui ${a.interet}`}. Petite habitude, à ne presque jamais montrer : ${a.manie}.
+Liens : ${S.agents.filter(o => o !== a).map(o => `${o.nom} : ${a.fils[o.id] ? `${a.fils[o.id].st ? a.fils[o.id].st + ", " : ""}${lien(a.rel[o.id])}. ${a.fils[o.id].x}` : "ne se sont encore jamais parlé"}`).join(" ; ")}.
+Priorités : ${a.priorites.join(" ; ") || "à définir"}.
+Ce qui a marqué ${a.nom} les jours passés : ${a.durables.join(" ") || "rien encore"}
+Rendez-vous et promesses : ${a.engagements.filter(e => minutes() - e.t < 2160).map(e => `[pris jour ${jour(e.t)}, ${horloge(e.t)}] ${e.x}`).join(" ; ") || "aucun"}.
+Ce qui reste à régler : ${affairesDe(a).slice(-3).map(affaireTexte).join(" ; ") || "rien"}.
+Faits établis :
+${faitsDe(a)}
+Souvenirs récents : ${a.souvenirs.slice(-8).map(s => `[jour ${jour(s.t)}, ${horloge(s.t)}] ${s.x}`).join(" ") || "aucun"}`;
 const loisTexte = () => S.lois.map((l, i) => `${i + 1}) ${l}`).join(" ") || "aucune";
 const motsTexte = () => S.mots.filter(q => q.usages.length).slice(-10).map(q => `« ${q.m} » (${q.s})`).join(", ") || "aucun";
 
 // Ce qu'un habitant peut faire naître. Partagé par le réveil et les décisions.
-const INVENTER = `"creation": null ou {"type":"objet|commerce|fete|copier|reparer|detourner|autre","nom":"...","idee":"ce que c'est ou ce que tu fais, 1 à 2 phrases","lieu":"id de lieu pour une fête","heure":"HH:MM pour une fête","prix": pièces demandées par usage pour un commerce,"objet":"id d'un objet existant pour copier, reparer, detourner"}, "loi": null ou {"texte":"règle que tu veux soumettre au vote","sanction":"..."} ou {"abroger": numéro}, "mots": [] ou [{"mot":"...","sens":"...","objet":"id si le mot nomme une chose"}]`;
-const inventerRegles = a => `Tu peux aussi faire exister quelque chose qui n'est pas dans la liste, si tu en as vraiment envie (rien ne t'y oblige) : fabriquer un objet (${PRIX_CREATION.objet} pièces), ouvrir un commerce (${PRIX_CREATION.commerce}), donner une fête (${PRIX_CREATION.fete}), copier (${PRIX_CREATION.copier}), réparer (${PRIX_CREATION.reparer}) ou détourner (${PRIX_CREATION.detourner}) une chose existante, ou tenter tout autre chose (gratuit). Tu as ${Math.round(a.argent)} pièces. Une création par jour au plus${a.creeJ === jour(minutes()) ? ", et tu as déjà eu la tienne aujourd'hui" : ""}. Tu peux proposer une loi au vote, ou forger un mot pour ce qui n'en a pas.`;
+const INVENTER = `"creation": null ou {"type":"petit|objet|commerce|fete|copier|reparer|detourner|autre","nom":"...","idee":"ce que c'est ou ce que tu fais, 1 à 2 phrases","lieu":"lieu où le poser, ou lieu de la fête : ${Object.keys(LIEUX).filter(x => !/^maison/.test(x)).join("|")}","heure":"HH:MM pour une fête","prix": pièces demandées par usage pour un commerce,"objet":"id d'un objet existant pour copier, reparer, detourner"}, "loi": null ou {"texte":"règle que tu veux soumettre au vote","sanction":"..."} ou {"abroger": numéro}, "mots": [] ou [{"mot":"...","sens":"...","objet":"id si le mot nomme une chose"}]`;
+const inventerRegles = a => `Tu peux aussi faire exister quelque chose qui n'est pas dans la liste, si tu en as vraiment envie (rien ne t'y oblige) : fabriquer un petit objet à garder sur toi, comme un cahier ou une affiche (petit, ${PRIX_CREATION.petit} pièces), construire un objet visible de tous (objet, ${PRIX_CREATION.objet}), ouvrir un commerce (${PRIX_CREATION.commerce}), donner une fête (${PRIX_CREATION.fete}), copier (${PRIX_CREATION.copier}), réparer (${PRIX_CREATION.reparer}) ou détourner (${PRIX_CREATION.detourner}) une chose existante, ou tenter tout autre chose (gratuit). Tu as ${Math.round(a.argent)} pièces. Une création par jour au plus${a.creeJ === jour(minutes()) ? ", et tu as déjà eu la tienne aujourd'hui" : ""}. Tu peux proposer une loi au vote si un vrai problème de vie commune se pose. Un cahier, une lettre ou une affiche n'existe pour les autres que si tu le montres ou le donnes. "mots" reste vide, sauf pour nommer une chose que personne ne sait nommer.`;
 const objetsTexte = () => S.ville.objets.map(o => `${o.id} = ${o.nom}${o.anonyme && o.nom === SANS_NOM ? ` : ${o.x}` : ""} (${ouEst(o)}${o.auteur ? `, fait par ${o.auteur}` : ""}${(o.usure || 0) >= 100 ? ", en ruine" : (o.usure || 0) > 60 ? ", abîmé" : ""})`).join(" ; ") || "rien de particulier";
 const dedansCitation = t => String(t).replace(/[«»<>{}\[\]`]/g, " ");
-const listeOp = op => op.map((o, i) => `${i + 1}. ${o.txt}`).join("\n");
+const listeOp = op => op.map(o => `- ${idOp(o)} : ${o.txt}`).join("\n");
 const CHANGER_TENUE = () => `{"nom": "nom de la tenue, 5 mots max", "style": "tes goûts en matière de style, 1 phrase", "raison": "pourquoi, 1 phrase courte", ${Object.entries(GARDE_ROBE).map(([k, v]) => `"${k}": "${v.join("|")}"`).join(", ")}, ${COULEURS.map(k => `"${k}": "#rrggbb"`).join(", ")}}`;
 
 // Le matin : rêve de la nuit, lecture du journal et programme de la journée, en un seul appel.
@@ -69,10 +70,12 @@ function promptMatin(a, op, art) {
   const hier = a.archive.filter(s => s.t > minutes() - 1500).slice(-22), premier = a.depuis === jour(minutes());
   return `Tu es un habitant d'un petit village de fiction. Tu incarnes uniquement ce personnage, avec ses qualités et ses défauts. Tu ne sais que ce qui est écrit ici.
 
+${cadre()}
+
 TOI
 ${fiche(a)}
 
-${premier ? a.voyage ? `Tu arrives aujourd'hui sur la place${a.voyage.fois > 1 ? ", et tu connais déjà l'endroit" : ", et tu ne connais personne"}. Ton programme commence tout de suite : tu es là pour rencontrer des gens et faire ce que tu es venu${a.g ? "" : "e"} faire.` : "Tu viens d'emménager : aucun rêve encore." : `CE QUE TU AS VÉCU DEPUIS HIER
+${premier ? a.voyage ? `Tu arrives aujourd'hui sur la place${a.voyage.fois > 1 ? ", et tu connais déjà l'endroit" : ", et tu ne connais personne"}. Ton programme commence tout de suite : tu es là pour rencontrer des gens et faire ce que tu es venu${a.g ? "" : "e"} faire.` : "Tu viens d'arriver avec tes valises. Tu découvres ton logement, ton lieu de travail et des voisins inconnus." : `CE QUE TU AS VÉCU DEPUIS HIER
 ${hier.map(s => `- ${s.x}`).join("\n") || "- rien"}`}
 CE QUE TU SAIS OU CROIS SAVOIR
 ${saitDe(a, 8)}
@@ -90,19 +93,22 @@ Journaux auxquels tu peux t'abonner : ${sourcesDispo().join(", ")}. Le tien : ${
 ACTIVITÉS POSSIBLES
 ${listeOp(op)}
 
-LES HABITUDES DU VILLAGE (libre à toi) : marché et bavardages sur la place vers 10:00, déjeuner au ${nomLieu("echoppe")} vers 12:30, promenade au parc vers 17:00, un verre au ${nomLieu("bar")} vers 19:00.
+MOMENTS OÙ L'ON SE CROISE (libre à toi) : marché sur la place vers 10:00, déjeuner au ${nomLieu("echoppe")} vers 12:30, promenade au parc vers 17:00, un verre au ${nomLieu("bar")} vers 19:00.
 
-Compose ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 9 à 14 étapes, une étape dure jusqu'à la suivante et jamais plus de deux heures. Prévois au moins quatre moments où tu as des chances de croiser les autres, et une chose que tu n'as jamais faite. Il découle de ton caractère, de tes besoins, de tes envies et de ta bourse. On mange deux ou trois fois par jour, on dort surtout la nuit. Rien ne t'oblige à être aimable, raisonnable ou d'accord avec les autres.
+Donne-toi d'abord un projet : une chose concrète, réaliste dans ce village, qui prend deux à cinq jours et pour laquelle tu auras besoin des autres (leur accord, leur aide, leur argent ou leur place). Il découle de ton envie profonde et de ton métier. ${a.projet?.but ? "Garde celui que tu as déjà, fais-le avancer, et n'en change que pour une vraie raison." : ""}
+Compose ensuite ton programme d'aujourd'hui, de maintenant jusqu'au coucher : 8 à 12 étapes logiques, une étape dure jusqu'à la suivante. Tu tiens ton lieu de travail une bonne partie de la journée, tu manges deux ou trois fois, tu dors la nuit, et deux ou trois étapes servent ton projet, par exemple aller trouver la personne qui peut t'aider. Ton penchant compte : si le projet d'un autre va contre lui, tu t'y opposes ou tu négocies.
 ${inventerRegles(a)}
 ${premier ? 'Compose aussi la tenue qui te ressemble : le champ "tenue" est obligatoire.' : "Change de tenue seulement si tu en as envie."}
-Écris en français, à la première personne, avec ta propre voix, sans tirets longs. Tout public. Sur les personnes réelles citées par la presse, n'invente ni faits ni propos.
+${CLAIR} Tes pensées sont à la première personne. Sur les personnes réelles citées par la presse, n'invente ni faits ni propos.
 
 Réponds seulement par un objet JSON :
-{${premier ? "" : '"reve": "le rêve de cette nuit, tissé de ce que tu as vécu, 1 à 2 phrases", "marquant": "ce que tu garderas de la journée d\'hier, 1 phrase factuelle", "conviction": "ce que tu en conclus sur toi, les autres ou le monde, 1 phrase" ou null, '}${art.length ? '"lecture": [{"n": numéro de l\'article, "retient": "ce que tu en retiens, avec tes mots, 1 phrase", "avis": "ta réaction, 1 phrase"}], "abonnement": "nom du journal que tu veux recevoir", ' : ""}"emotion": "1 à 3 mots", "priorites": ["3 priorités courtes"], "strategie": "1 phrase", "programme": [{"h": "HH:MM", "n": numéro d'activité, "quoi": "ce que tu fais précisément, à la 3e personne, 12 mots max", "pense": "ta pensée intime à ce moment, 1 phrase", "infraction": numéro de la loi que tu enfreins sciemment ou null}], "intention": "ce que tu cherches aujourd'hui, 1 phrase", "message": {"a": "prénom", "texte": "..."} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${CHANGER_TENUE()} ou null}`;
+{${premier ? "" : '"reve": "le rêve de cette nuit, tissé de ce que tu as vécu, 1 à 2 phrases", "marquant": "ce que tu garderas de la journée d\'hier, 1 phrase factuelle", "conviction": "ce que tu en conclus sur toi, les autres ou le monde, 1 phrase" ou null, '}${art.length ? '"lecture": [{"n": numéro de l\'article, "retient": "ce que tu en retiens, avec tes mots, 1 phrase", "avis": "ta réaction, 1 phrase"}], "abonnement": "nom du journal que tu veux recevoir", ' : ""}"emotion": "1 à 3 mots", "projet": {"but": "ce que tu veux réussir, 1 phrase, commençant par un verbe à l'infinitif", "etape": "la prochaine chose à faire", "obstacle": "ce qui te manque, ou qui"}, "priorites": ["3 priorités courtes"], "strategie": "1 phrase", "pensee": "ce que tu te dis ce matin, 1 à 2 phrases", "programme": [{"h": "HH:MM", "id": "identifiant exact de l'activité, comme travailler@bar ou voir:Prénom", "quoi": "ce que tu fais, à la 3e personne du présent, sans ton prénom, comme : prépare la salle avant l'ouverture. 12 mots max", "infraction": numéro de la loi que tu enfreins sciemment ou null}], "intention": "ce que tu cherches aujourd'hui, 1 phrase", "message": {"a": "prénom", "texte": "..."} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${CHANGER_TENUE()} ou null}`;
 }
 function promptDecision(a, op) {
   const etape = a.plan.filter(p => p.t > minutes()).slice(0, 6), la = presents(a.lieu).filter(o => o !== a).map(o => o.nom), vieux = rappel(a, `${la.join(" ")} ${a.imprevu} ${a.messages.map(q => q.x).join(" ")} ${a.intention}`);
   return `Tu es un habitant d'un petit village de fiction. Tu incarnes uniquement ce personnage, avec ses qualités et ses défauts. Tu ne sais que ce qui est écrit ici.
+
+${cadre()}
 
 TOI
 ${fiche(a)}
@@ -110,9 +116,9 @@ ${vieux.length ? `Cela te rappelle : ${vieux.map(s => `[j${jour(s.t)}] ${s.x}`).
 CE QUE TU SAIS OU CROIS SAVOIR
 ${saitDe(a)}
 
-MAINTENANT : ${quand()}. Tu es : ${nomLieu(a.lieu)}. Tu viens de : ${acteDe(a).inf}${a.detail ? ` (${a.detail})` : ""}.
-Autour de toi : ${la.join(", ") || "personne"}. La ville : ${objetsTexte()}
-L'IMPRÉVU : ${a.imprevu || "tu as besoin de réfléchir à la suite"}.
+MAINTENANT : ${quand()}. Tu es : ${nomLieu(a.lieu)}. Ce que tu étais en train de faire : ${a.nom} ${faitQuoi(a)}. Ce que tu comptais faire ensuite : ${a.intention || "rien de précis"}.
+Autour de toi : ${la.join(", ") || "personne"}. Ce que tu viens de voir : ${vuCeTour(a) || "rien de particulier"} La ville : ${objetsTexte()}
+CE QUI SE PRÉSENTE : ${a.imprevu || "tu as besoin de réfléchir à la suite"}.
 Messages reçus : ${a.messages.map(q => `${q.de} : « ${q.x} »`).join(" ") || "aucun"}
 Nouvelles du village :
 ${nouvelles(a, enTours(1.5))}
@@ -122,32 +128,25 @@ La suite de ton programme : ${etape.map(p => `${horloge(p.t)} ${p.quoi}`).join("
 ACTIVITÉS POSSIBLES MAINTENANT
 ${listeOp(op)}
 
-Que fais-tu face à cet imprévu ? Choisis une activité pour tout de suite, et change ton programme si tu le veux. Tu peux répondre aux messages ou les ignorer. Tu peux quitter ton travail un moment, aller trouver quelqu'un, provoquer, avouer, proposer, inventer : ce que tu fais doit compter. Reste à ta place seulement si tu as une vraie raison.
+Que fais-tu maintenant ? Choisis l'activité la plus logique pour cette personne, à cet instant, compte tenu de ce qu'elle vient de voir, de ce qu'elle sait, de ce qu'elle a promis et de son projet. Si tu veux parler à quelqu'un, va le trouver : tu le rejoindras où qu'il soit. Ne retourne pas voir quelqu'un à qui tu viens de parler sans avoir du nouveau à lui dire. N'écris un message que s'il apporte une information utile à quelqu'un que tu ne vas pas voir, jamais pour remercier ou confirmer une deuxième fois. Un rendez-vous que tu acceptes se note dans "ajouts", à son heure. Une affaire sans importance peut être laissée de côté.
 ${inventerRegles(a)}
-Écris en français, à la première personne, avec ta propre voix, sans tirets longs. Tout public.
+${CLAIR} Tes pensées sont à la première personne.
 
 Réponds seulement par un objet JSON :
-{"choix": numéro, "detail": "ce que tu fais précisément, à la 3e personne, 12 mots max", "pensee": "ta pensée intime, 1 à 2 phrases", "intention": "ce que tu cherches ensuite, 1 phrase", "emotion": "1 à 3 mots", "ajouts": [] ou [{"h": "HH:MM", "n": numéro d'activité, "quoi": "12 mots max", "pense": "1 phrase"}] (rendez-vous ou changements plus tard dans la journée), "infraction": numéro de la loi que tu enfreins sciemment ou null, "message": {"a": "prénom", "texte": "court message"} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${a.skin && S.tour - a.tenueTour > enTours(4) ? CHANGER_TENUE() + " ou null" : "null"}}`;
+{"choix": "identifiant exact de l'activité, comme voir:Prénom", "detail": "ce que tu fais et pourquoi, à la 3e personne du présent, sans ton prénom, comme : écrit une affiche pour son cours du soir. 14 mots max. Tu es toujours le sujet", "pensee": "ce que tu te dis, avec la raison de ton choix, 1 à 2 phrases", "intention": "ce que tu comptes faire après, 1 phrase concrète", "emotion": "1 à 3 mots", "projet": null ou {"but": "...", "etape": "...", "obstacle": "..."} si ton projet a avancé ou changé, "ajouts": [] ou [{"h": "HH:MM", "id": "identifiant", "quoi": "12 mots max"}] (rendez-vous ou changements plus tard dans la journée), "infraction": numéro de la loi que tu enfreins sciemment ou null, "message": {"a": "prénom", "texte": "message aussi long que nécessaire, d'une ligne à plusieurs phrases"} ou null, ${INVENTER}, "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null, "tenue": ${a.skin && S.tour - a.tenueTour > enTours(4) ? CHANGER_TENUE() + " ou null" : "null"}}`;
 }
 // Trois niveaux d'animation : à quel point le village laisse ses habitants tranquilles. Quand la part du forfait s'épuise, il redevient calme.
-const ANIMATION = [{ jour: 6, seuil: 240, n: 1, libre: 240, neuf: 100, min: 50, corvin: 2.5, plumes: 1 }, { jour: 12, seuil: 60, n: 1, libre: 120, neuf: 60, min: 45, corvin: 1.5, plumes: 1.5 }, { jour: 22, seuil: 30, n: 2, libre: 75, neuf: 45, min: 25, corvin: 1, plumes: 2 }];
+const ANIMATION = [{ jour: 6, seuil: 240, n: 1, libre: 240, neuf: 100, min: 50, corvin: 2.5, plumes: 1 }, { jour: 9, seuil: 90, n: 1, libre: 180, neuf: 90, min: 45, corvin: 1.5, plumes: 1.5 }, { jour: 22, seuil: 30, n: 2, libre: 75, neuf: 45, min: 25, corvin: 1, plumes: 2 }];
 const anime = () => ANIMATION[Pont.budget?.eco ? 0 : S.animation] || ANIMATION[1];
 // Ce qui peut tirer quelqu'un de sa routine, pris dans ce qui existe vraiment : une personne proche, un secret, une lecture, un rêve.
 function occasion(a) {
-  const l = [], autres = S.agents.filter(o => o !== a && o.lieu !== a.lieu && o.acte !== "dormir" && arrive(o)), ou = o => `${o.nom} est en ce moment ici : ${nomLieu(o.lieu)}`;
-  for (const o of autres) {
-    const f = a.fils[o.id], s = a.sait.findLast(q => q.x.includes(o.nom) && !o.sait.some(z => z.r === q.r));
-    if (s) l.push(["s" + s.r, `tu repenses à ce que tu sais et que ${o.nom} ignore : « ${court(s.x, 120)} ». ${ou(o)}`]);
-    if (!f) l.push(["i" + o.nom, `tu n'as encore jamais vraiment parlé à ${o.nom}, et la curiosité te prend. ${ou(o)}`]);
-    else if (a.rel[o.id] <= -15) l.push(["b" + o.nom, `ce qui cloche entre ${o.nom} et toi te trotte dans la tête. ${ou(o)}`]);
-    else if (minutes() - f.t > 150) l.push(["f" + o.nom + Math.floor(f.t), `tu repenses à ${o.nom} : ${court(f.x, 140)} ${ou(o)}`]);
-  }
-  for (const q of affairesDe(a).slice(-3)) l.push(["a" + q.id + q.n, `cette affaire n'est pas réglée : ${q.x} ${q.fait ? `Où on en est : ${q.fait}` : ""} Fais maintenant quelque chose de décisif, avec qui il faut`]);
-  const lu = a.sait.findLast(q => q.lu); if (lu) l.push(["l" + lu.r, `ce que tu as lu dans ${lu.lu} ne te lâche pas : « ${court(lu.x, 140)} ». Tu as envie d'en faire quelque chose, ou d'en parler`]);
+  const l = [], autres = S.agents.filter(o => o !== a && o.acte !== "dormir"), p = a.projet;
+  if (p?.but) l.push(["p" + court(p.etape, 40) + Math.floor(heure() / 4), `c'est le moment de faire avancer ton projet : ${p.but}. Prochaine étape : ${p.etape || "à trouver"}${p.obstacle ? `. Ce qui coince : ${p.obstacle}` : ""}`]);
+  for (const o of autres) { const f = a.fils[o.id]; if (!f) l.push(["i" + o.nom, `tu n'as pas encore fait connaissance avec ${o.nom}, ${o.metier}. Te présenter serait utile`]); else if (a.rel[o.id] <= -15) l.push(["b" + o.nom, `ton désaccord avec ${o.nom} n'est pas réglé : ${court(f.x, 140)}`]); else if (minutes() - f.t > 240) l.push(["f" + o.nom + Math.floor(f.t), `tu pourrais prendre des nouvelles de ${o.nom}. La dernière fois : ${court(f.x, 140)}`]); }
+  for (const q of affairesDe(a).slice(-3)) l.push(["a" + q.id + q.n, `ceci reste à régler : ${q.x} ${q.fait ? `Où on en est : ${q.fait}` : ""} Tu peux t'en occuper, ou décider que cela n'en vaut pas la peine`]);
+  const lu = a.sait.findLast(q => q.lu); if (lu) l.push(["l" + lu.r, `tu as lu ceci dans ${lu.lu} : « ${court(lu.x, 140)} ». Tu peux en parler à quelqu'un si cela compte pour toi`]);
   for (const o of S.ville.objets.slice(-4)) if (o.auteur !== a.nom) l.push(["o" + o.id, `${o.nom} t'intrigue depuis un moment (${ouEst(o)})`]);
   if (S.lois.length) l.push(["loi" + S.lois.length, `une loi du village te fait réagir : « ${court(S.lois.at(-1), 120)} »`]);
-  l.push(["r" + jour(minutes()), `ton rêve te revient : ${a.reve}. Et si tu faisais un premier pas maintenant ?`]);
-  if (a.interet && !a.voyage) l.push(["n" + jour(minutes()), `une envie te démange, car tu es quelqu'un qui ${a.interet}`]);
   if (a.voyage) l.push(["v" + jour(minutes()), `le temps file et tu es ici pour ${a.voyage.but}`]);
   if (a.b.relations < 40) l.push(["seul" + jour(minutes()) + Math.floor(heure() / 5), "la solitude te pèse"]);
   if (a.b.stress > 65) l.push(["stress" + jour(minutes()) + Math.floor(heure() / 5), "tu n'en peux plus de cette tension, il faut que quelque chose change"]);
@@ -160,17 +159,18 @@ function animer() {
 }
 const minuteDe = h => { const q = /^(\d{1,2})\D(\d{2})/.exec(String(h || "")); if (!q || +q[1] > 24) return null; const t = (jour(minutes()) - 1) * 1440 + +q[1] * 60 + +q[2]; return t < (jour(minutes()) - 1) * 1440 + 240 && heure() > 4 ? t + 1440 : t; };
 function etapes(l, op) {
-  return (Array.isArray(l) ? l : []).slice(0, 16).map(p => { const o = op[Math.round(nombre(p?.n)) - 1], t = minuteDe(p?.h); return o && t != null ? { t, k: o.k, l: o.l, o: o.o, quoi: court(p.quoi, 140), pense: court(p.pense, 260), viole: Math.round(nombre(p.infraction)) || 0 } : null; }).filter(Boolean).sort((x, y) => x.t - y.t);
+  return (Array.isArray(l) ? l : []).slice(0, 16).map(p => { const o = trouverOp(op, p?.id), t = minuteDe(p?.h); return o && t != null ? { t, k: o.k, l: o.l, o: o.o, qui: o.qui, quoi: court(p.quoi, 140), viole: Math.round(nombre(p.infraction)) || 0 } : null; }).filter(Boolean).sort((x, y) => x.t - y.t);
 }
 function initiatives(a, r) {
-  const but = r.message && S.agents.find(o => o !== a && o.nom === r.message.a), mot = but && court(r.message.texte, 200);
-  if (mot) { but.messages.push({ de: a.nom, x: mot }); if (but.messages.length > 4) but.messages.shift(); but.imprevu ||= `un message de ${a.nom}`; noter("discussion", mot, { a: [a.id, but.id], h: `Message ${de(a.nom)} à ${but.nom}` }); retenir(a, `J'ai écrit à ${but.nom} : « ${mot} »`); retenir(but, `Message ${de(a.nom)} : « ${mot} »`); }
+  const but = r.message && S.agents.find(o => o !== a && o.nom === r.message.a), mot = but && court(r.message.texte, 900);
+  if (mot) { but.messages.push({ de: a.nom, x: mot }); if (but.messages.length > 4) but.messages.shift(); if (!S.journal.some(e => e.k === "discussion" && !e.d && e.a[0] === but.id && e.a[1] === a.id && minutes() - e.t < 180)) but.imprevu ||= `un message de ${a.nom}`; noter("discussion", mot, { a: [a.id, but.id], h: `Message ${de(a.nom)} à ${but.nom}` }); retenir(a, `J'ai écrit à ${but.nom} : « ${court(mot, 150)} »`); retenir(but, `Message ${de(a.nom)} : « ${court(mot, 150)} »`); }
   for (const q of (Array.isArray(r.mots) ? r.mots : []).slice(0, 2)) forger(a, q);
   if (r.creation) creer(a, r.creation); if (r.loi && !a.voyage) proposerLoi(a, r.loi);
   evoluer(a, r.evolution); changerTenue(a, r.tenue);
 }
 function humeur(a, r) {
   a.emotion = court(r.emotion, 40) || a.emotion; a.strategie = court(r.strategie, 220) || a.strategie; a.intention = court(r.intention, 220) || a.intention;
+  if (court(r.projet?.but)) { const f = x => court(x, 220).replace(/[.\s]+$/, ""); a.projet = { but: f(r.projet.but), etape: f(r.projet.etape), obstacle: f(r.projet.obstacle) }; }
   if (Array.isArray(r.priorites)) a.priorites = r.priorites.slice(0, 3).map(p => court(p, 90)).filter(Boolean);
 }
 async function reveil(a) {
@@ -182,6 +182,7 @@ async function reveil(a) {
   const fort = [court(r.marquant, 200), court(r.conviction, 200)].filter(Boolean).join(" "); if (fort) { a.durables.push(`Jour ${a.planJ - 1} : ${fort}`); if (a.durables.length > 14) a.durables.shift(); }
   for (const l of (Array.isArray(r.lecture) ? r.lecture : []).slice(0, 2)) { const q = art[Math.round(nombre(l?.n)) - 1]; if (q) lireArticle(a, q, court(l.retient, 240), court(l.avis, 240)); }
   if (sourcesDispo().includes(r.abonnement) && r.abonnement !== a.abonne) { a.abonne = r.abonnement; noter("activite", `${a.nom} s'abonne à ${a.abonne}.`, { a: [a.id] }); }
+  if (court(r.pensee)) { a.pensee = court(r.pensee, 320); noter("pensee", a.pensee, { a: [a.id], h: a.emotion }); dire(a.id, a.pensee, "pensee"); }
   if (a.intention) noter("intention", a.intention, { a: [a.id] });
   initiatives(a, r); return "ok";
 }
@@ -202,17 +203,20 @@ async function decider(a) {
   const pire = a.b.faim > 88 && !["manger", "cuisiner"].includes(a.acte) ? "tu meurs de faim" : a.b.sommeil < 8 && a.acte !== "dormir" ? "tu tombes de sommeil" : a.b.sante < 25 && !["soins", "remede"].includes(a.acte) ? "ta santé t'inquiète" : "";
   if (pire && S.tour - (a.alerte || -99) >= enTours(3)) { a.alerte = S.tour; a.imprevu = a.imprevu || pire; }
   if (a.imprevu && bilan === "ok" && a.refl.n < anime().jour / (a.voyage ? 2 : 1) && !(nuit() && !a.reveil)) return reflechir(a);
+  // Ce qu'on vient de décider tient jusqu'à son résultat, avant de revenir au programme.
+  if (bilan === "ok" && a.garde > minutes() && !nuit() && a.acte !== "dormir" && !(a.acte === "voir" && !S.agents[a.cible])) { a.decide = S.tour; a.reveil = false; return "ok"; }
+  // Quelqu'un vient exprès le voir : il l'attend au lieu de partir au même moment.
+  if (bilan === "ok" && !nuit() && a.acte !== "dormir" && ouvert(a.lieu) && S.agents.some(o => o !== a && o.acte === "voir" && o.cible === a.id && o.decide === S.tour && a.decide !== S.tour)) { a.decide = S.tour; a.reveil = false; return "ok"; }
   suivreProgramme(a); a.reveil = false; return bilan;
 }
 function suivreProgramme(a) {
-  const op = choixPossibles(a), i = a.plan.findLastIndex(p => p.t <= minutes() + S.pas / 2), p = a.plan[i], neuf = i !== a.etape; let ch = p && op.find(o => o.k === p.k && o.l === p.l && o.o === p.o);
+  const op = choixPossibles(a), i = a.plan.findLastIndex(p => p.t <= minutes() + S.pas / 2), p = a.plan[i], neuf = i !== a.etape; let ch = p && op.find(o => o.k === p.k && (p.k === "voir" ? o.qui === p.qui : o.l === p.l && o.o === p.o));
   if (nuit() && !(p && p.k !== "dormir" && minutes() - p.t < 90 && neuf)) ch = op.find(o => o.k === "dormir");
   else if (ch?.c && !neuf) ch = null;                            // un repas ou un achat ne se paie qu'une fois
   const prevu = !!ch && ch.k === p?.k; ch ||= habitude(a); if (!ch) { a.decide = S.tour; return; }
   const change = ch.k !== a.acte || ch.l !== a.lieu || (prevu && neuf); agir(a, ch, prevu ? p.quoi : change ? "" : a.detail); if (prevu) a.etape = i;
   if (!change) return;
-  noter("activite", `${a.nom} : ${a.detail || acteDe(a).inf}.`.replace(/\.\.$/, "."), { a: [a.id], l: ch.l });
-  if (prevu && p.pense) { a.pensee = p.pense; noter("pensee", p.pense, { a: [a.id], h: a.emotion }); dire(a.id, p.pense, "pensee"); }
+  noter("activite", `${a.nom} ${faitQuoi(a)}.`, { a: [a.id], l: ch.l });
   if (prevu && p.viole) enfreindre(a, p.viole);
   apresActe(a);
 }
@@ -221,13 +225,13 @@ async function reflechir(a) {
   try { r = await demander(promptDecision(a, op)); }
   catch (e) { a.reflechit = false; if (S !== v || fatale(e)) return "stop"; a.imprevu = ""; suivreProgramme(a); return "repli"; }
   a.reflechit = false; if (S !== v) return "stop";
-  const ch = op[Math.round(nombre(r.choix)) - 1] || habitude(a); a.messages = []; a.imprevu = ""; agir(a, ch, r.detail); humeur(a, r);
+  const ch = trouverOp(op, r.choix) || habitude(a); a.messages = []; a.imprevu = ""; a.garde = minutes() + (ch.k === "voir" ? 90 : 55); agir(a, ch, r.detail); humeur(a, r);
   a.pensee = court(r.pensee, 320); a.etape = a.plan.findLastIndex(p => p.t <= minutes() + S.pas / 2);
   const plus = etapes(r.ajouts, op).filter(p => p.t > minutes()); if (plus.length) a.plan = [...a.plan.filter(p => !plus.some(q => Math.abs(q.t - p.t) < 30)), ...plus].sort((x, y) => x.t - y.t);
-  noter("activite", `${a.nom} : ${a.detail || acteDe(a).inf}.`.replace(/\.\.$/, "."), { a: [a.id], l: ch.l });
+  noter("activite", `${a.nom} ${faitQuoi(a)}.`, { a: [a.id], l: ch.l });
   if (a.pensee) { noter("pensee", a.pensee, { a: [a.id], h: a.emotion }); dire(a.id, a.pensee, "pensee"); }
   if (court(r.intention)) noter("intention", a.intention, { a: [a.id] });
-  retenir(a, `J'ai choisi de ${acteDe(a).inf} (${nomLieu(ch.l)}).`); if (nombre(r.infraction)) enfreindre(a, Math.round(nombre(r.infraction)));
+  retenir(a, `J'ai fait ceci : ${faitQuoi(a)} (${nomLieu(ch.l)}).`); if (nombre(r.infraction)) enfreindre(a, Math.round(nombre(r.infraction)));
   initiatives(a, r); apresActe(a); return "ok";
 }
 function evoluer(a, ev) {
@@ -261,128 +265,195 @@ function raisonDeParler(g) {
   // L'affaire à faire avancer : celle du rendez-vous, sinon celle qui concerne le plus de présents, puis la plus rabâchée.
   const poids = z => z.qui.filter(n => noms.includes(n)).length * 10 + z.n * 3 - (z.qui.length > 3 ? 6 : 0);
   q.aff = (rdv && ouvertes().find(z => z.id === rdv.aff)) || ouvertes().filter(z => z.qui.some(n => noms.includes(n))).sort((x, y) => poids(y) - poids(x))[0] || null;
-  // Une fois par jour, un moment chargé se joue à plusieurs têtes : chacun répond sans connaître les pensées de l'autre.
-  if (g.length === 2 && S.scene !== jour(t) && !Pont.budget?.eco) { const [a, o] = g, x = Math.min(a.rel[o.id], o.rel[a.id]), y = Math.max(a.rel[o.id], o.rel[a.id]), secret = [[a, o], [o, a]].some(([p, z]) => p.sait.some(s => s.x.includes(z.nom) && !z.sait.some(k => k.r === s.r))); if (x <= -20 || y >= 70 || secret) q.tetes = true; }
-  return q;
+  // La raison de se parler, dite clairement : sans elle, une conversation ne va nulle part.
+  const v = g.find(a => a.acte === "voir" && g[0] && S.agents[a.cible] && g.includes(S.agents[a.cible])), P = (a, o) => a.fils[o.id], neufs = g.flatMap((a, i) => g.slice(i + 1).filter(o => !P(a, o)).map(o => `${a.nom} et ${o.nom}`));
+  // Chacun ne connaît que sa propre raison : « toi » pour celui qui parle, le narrateur sinon.
+  q.motif = p => [rdv && `Rendez-vous convenu ici : ${rdv.quoi}. C'est le moment de le faire.`, v && (p === v ? `Tu es venu${v.g ? "" : "e"} exprès voir ${S.agents[v.cible].nom} : ${faitQuoi(v)}. Dis-lui clairement pourquoi.` : p ? `${v.nom} est venu${v.g ? "" : "e"} exprès voir ${p.id === v.cible ? "quelqu'un : toi" : S.agents[v.cible].nom}. Tu ne sais pas encore pourquoi.` : `${v.nom} est venu${v.g ? "" : "e"} exprès voir ${S.agents[v.cible].nom} : ${faitQuoi(v)}.${v.pensee ? ` Sa raison : ${v.pensee}` : ""}`), neufs.length && `Première rencontre entre ${neufs.join(", ")} : on se présente en deux phrases, puis on parle de quelque chose d'utile.`, feteEnCours() && `C'est la fête « ${S.fete.nom} ».`, !rdv && !v && (q.aff && (!p || q.aff.qui.includes(p.nom)) ? `Croisés par hasard, avec ceci à régler : ${q.aff.x}` : "Croisés par hasard, pour échanger quelques nouvelles concrètes : le travail, un projet, un service à demander.")].filter(Boolean).join("\n");
+  q.fort = !!(rdv || v || q.aff); return q;
 }
 const gesteNet = t => { const x = court(t, 90).replace(/^(il|elle)\s+/i, "").replace(/\.$/, ""); return x && x[0].toLowerCase() + x.slice(1); };
 const enSuspens = g => { const n = g.map(a => a.nom); return ouvertes().filter(q => q.qui.some(x => n.includes(x))).slice(-5); };
 const textesConnus = g => S.ecrits.filter(e => !e.lus.length || e.lus.some(n => g.some(a => a.nom === n))).slice(-4);
 const ecritsTexte = g => textesConnus(g).map(e => `[${e.id}] ${e.nom}${e.de ? `, de ${e.de}` : ""}, ${e.lus.length ? `lu par ${e.lus.join(", ")}` : "pas encore lu, son contenu est inconnu des personnages"} : « ${dedansCitation(e.x)} »`).join("\n") || "aucun";
-async function jouerScene(v, l, g, q) {
-  const dit = []; S.scene = jour(minutes());
-  for (let i = 0; i < 10; i++) {
-    const a = g[i % 2], o = g[1 - i % 2]; let r;
-    try {
-      r = await demander(`Tu incarnes ${a.nom}, habitant${a.g ? "" : "e"} d'un petit village de fiction, dans une conversation avec ${o.nom}. Tu ne connais pas ses pensées. Tu peux mentir, cacher, te taire, provoquer ou te confier, selon ce que tu es.
+// Tours de parole : chaque habitant répond lui-même, avec ses seuls souvenirs, après avoir entendu ce qui vient d'être dit.
+const REPLIQUES = 40;
+const ditTexte = rep => rep.map((q, i) => `${i + 1}. ${nomA(q.a)}${q.g ? ` (${q.g})` : ""} : ${q.x || "(se tait)"}`).join("\n");
+function promptReplique(p, g, la, rep, l, q, textes) {
+  const eux = g.filter(o => o !== p), n = rep.length, A = q.aff, tard = n >= (q.fort ? 22 : 12), dit = rep.filter(z => z.a === p.id).length;
+  return `Tu joues ${p.nom}, un habitant d'un village de fiction, dans une conversation. Tu es uniquement cette personne. Les autres parlent chacun à leur tour, et tu découvres leurs paroles au fur et à mesure.
+
+${cadre()}
 
 TOI
-${fiche(a)}
-CE QUE TU SAIS OU CROIS SAVOIR
-${saitDe(a, 8)}
-LIEU : ${nomLieu(l)}. ${quand()}. ${o.nom} porte ${o.tenue} et ${o.detail || acteDe(o).inf}.${q.aff && q.aff.qui.includes(a.nom) ? `\nCE QUI EST EN SUSPENS : ${affaireTexte(q.aff)}` : ""}
-${i === 0 ? "C'est toi qui engages la conversation, parce que tu veux quelque chose de précis." : `CE QUI A ÉTÉ DIT\n${dit.map(q => `${S.agents[q.a].nom} : ${q.g ? `(${q.g}) ` : ""}${q.x}`).join("\n")}`}
+${portrait(p)}
+Ce à quoi tu tiens, sans en faire un discours : ${p.voyage ? p.voyage.idee : `tu es quelqu'un qui ${p.interet}`}.
+Ce que tu te dis : ${p.pensee || "rien de particulier"} Ce que tu comptes faire : ${p.intention || "rien de précis"}.
+Rendez-vous et promesses : ${p.engagements.filter(e => minutes() - e.t < 2160).slice(-3).map(e => e.x).join(" ; ") || "aucun"}.
+Ce qui reste à régler : ${affairesDe(p).slice(-3).map(affaireTexte).join(" ; ") || "rien"}.
+Ce que tu sais :
+${faitsDe(p)}
+${saitDe(p, 3)}
+Souvenirs : ${p.durables.slice(-3).concat(p.souvenirs.slice(-5).map(s => `[jour ${jour(s.t)}, ${horloge(s.t)}] ${s.x}`)).join(" ") || "aucun"}
+Lois : ${loisTexte()}
 
-Donne ta prochaine réplique, orale, de 5 à 50 mots selon l'émotion. Elle répond à ce qui vient d'être dit et apporte du neuf : un fait, un aveu, un refus motivé, une vraie question, un geste accompli. Ne répète rien, ne remets rien à plus tard, pas de formule d'attente.${i >= 5 ? " Va au bout : dis ou fais maintenant ce que tu retenais." : ""}${i >= 8 ? " La conversation se termine : ta réplique laisse une trace, une décision, une rupture ou un accord." : ""} Français, sans tirets longs, tout public.
-Réponds seulement par un objet JSON : {"pense":"ce que tu penses vraiment, 15 mots max","geste":"ce que tu fais en parlant, 8 mots max, à la 3e personne, ou vide","dit":"ta réplique","fin": true si tout est dit et que tu mets fin à la conversation}`);
-    } catch (e) { if (S !== v || fatale(e)) return "stop"; break; }
-    if (S !== v) return "stop"; const x = court(r.dit, 420); if (!x) break; dit.push({ a: a.id, x, p: court(r.pense, 160), g: gesteNet(r.geste) }); if (r.fin === true && i > 4) break;
+AVEC TOI
+${eux.map(o => { const f = p.fils[o.id]; return `- ${o.nom}, ${o.metier}, ${o.age} ans${la.has(o) ? "" : " (vient de partir)"} : ${f ? `${f.st ? f.st + ", " : ""}${lien(p.rel[o.id])}. Vous vous ${f.tu ? "tutoyez" : "vouvoyez"}. Où vous en étiez : ${f.x}` : "vous ne vous êtes encore jamais parlé. Vous vous vouvoyez."}`; }).join("\n")}
+Tous ceux qui sont là entendent tout ce qui se dit : ne parle pas d'une personne présente comme si elle était absente, adresse-toi à elle.
+À voir au village : ${objetsTexte()}
+
+TES DERNIÈRES CONVERSATIONS
+${conversationsDe([p], 2)}
+
+LIEU ET MOMENT : ${nomLieu(l)}, ${quand()}.
+POURQUOI VOUS VOUS PARLEZ
+${q.motif(p)}
+${A?.secret && A.n >= 1 && q.revele === p.nom ? `Tu viens de comprendre ceci, et tu peux le dire : ${A.secret}` : ""}
+${textes.length ? `Textes que tu as sous la main : ${textes.map(e => `[${e.id}] ${e.nom}${e.lus.includes(p.nom) ? ` : « ${dedansCitation(e.x)} »` : ", que tu n'as pas lu"}`).join(" ; ")}` : ""}
+
+CE QUI VIENT D'ÊTRE DIT
+${ditTexte(rep) || "Personne n'a encore parlé. Tu commences."}
+
+À TOI, ${p.nom.toUpperCase()}.
+1. ${n ? "Réponds d'abord à ce qui vient d'être dit, puis fais avancer la conversation : une question utile, une information, une condition, un refus motivé, une décision." : "Salue si besoin, puis dis simplement ce qui t'amène ou ce qui te préoccupe."} Tu n'as pas à être arrangeant. Avant d'accepter une demande, pense à ce qu'elle te coûte en temps, en argent ou en convictions : tu acceptes si tu y trouves ton compte ou si tu en as envie, sinon tu refuses, tu discutes le prix ou tu poses une condition, et tu dis pourquoi. Si l'autre te contredit, défends ton point de vue avant de céder. Un désaccord peut rester ouvert. On ne parle pas que d'organisation : tu peux aussi dire pourquoi tu es venu vivre ici, ce qui t'inquiète, ou demander à l'autre ce qu'il en est pour lui.
+2. Parle aussi longtemps que nécessaire : un mot peut suffire, et une explication, un récit ou un aveu peut prendre plusieurs phrases, jusqu'à 150 mots. La plupart du temps, une à trois phrases. Ne parle que pour toi.
+3. ${CLAIR} L'humour est permis s'il se comprend tout de suite.
+4. Ne répète pas ce qui a été dit, par toi ou par un autre. Ce qui est déjà convenu, aujourd'hui ou plus tôt, est réglé : ne le reconfirme pas, parle d'autre chose. N'invente aucun autre habitant, événement du village, objet important ou secret. Si tu ne sais pas, dis que tu ne sais pas. Un détail banal sur ta vie d'avant est permis.
+5. Ton caractère se voit dans ce que tu veux et refuses, pas dans des tics. Avec un inconnu, reste poli et un peu réservé.
+6. Ce que tu proposes et peux faire ici, fais-le : lire un texte, donner un objet que tu possèdes, payer.
+7. La conversation finit naturellement. Quand l'essentiel est dit ou décidé, conclus en une phrase. Tu peux aussi partir si tu as une raison.${tard ? ` Vous avez déjà échangé ${n} répliques : ne continue que s'il reste une vraie question ouverte, sinon conclus maintenant.` : ""}${dit > 1 ? " Pas de nouvelle salutation ni de nouvelle présentation." : ""}
+Sur les personnes réelles citées par la presse, aucun fait inventé.
+
+Réponds seulement par un objet JSON :
+{"pense": "ce que tu penses sans le dire, 1 phrase simple", "geste": "action utile et visible, commençant par un verbe, 8 mots max, le plus souvent vide", "dit": "tes paroles, ou vide si tu te tais", "a": "prénom de la personne à qui tu parles", ${textes.length ? '"lit": "identifiant du texte que tu lis à voix haute maintenant, comme t3, ou vide", ' : ""}"donne": null ou {"a": "prénom", "objet": "objet que tu donnes ou vends, ou vide", "pieces": nombre que tu verses}, "fin": "non|conclure|partir"}`;
+}
+async function converser(v, l, g, q) {
+  const rep = [], la = new Set(g), vient = g.find(a => a.acte === "voir" && g.includes(S.agents[a.cible])), textes = () => textesConnus(g); const vus = new Set(); let p = vient || g.find(a => q.aff?.qui.includes(a.nom)) || g[0], fins = 0, muets = 0, stop = false;
+  if (q.aff?.secret) q.revele = (g.find(a => a !== p && q.aff.qui.includes(a.nom)) || p).nom;
+  while (rep.length < REPLIQUES && la.size > 1) {
+    let r; p.reflechit = true; vus.add(p);
+    try { r = await demander(promptReplique(p, g, la, rep, l, q, textes()), false, "low"); } catch (e) { p.reflechit = false; if (S !== v) return { stop: true, rep: [] }; console.error("Réplique perdue", e); stop = !!fatale(e); break; }
+    p.reflechit = false; if (S !== v) return { stop: true, rep: [] };
+    const x = court(r.dit, 1200), d = r.donne && typeof r.donne === "object" ? transferer([{ ...r.donne, de: p.nom }], g, l) : "", geste = [gesteNet(r.geste), d && !/donne|tend|paie|paye|verse|remet|règle|pose/.test(gesteNet(r.geste)) && `donne ${d}`].filter(Boolean).join(", "), lu = court(r.lit, 12) && textes().find(e => e.id === court(r.lit, 12)), part = r.fin === "partir";
+    if (x || geste || part) { rep.push({ a: p.id, x: x || (part ? "Je dois y aller." : "…"), ...(geste ? { g: geste } : {}), ...(court(r.pense) ? { p: court(r.pense, 260) } : {}) }); if (x) dire(p.id, x, "parole", l); }
+    if (lu) { rep.push({ a: p.id, x: court(lu.x, 1200), g: `lit à voix haute : ${lu.nom}` }); dire(p.id, court(lu.x, 1200), "parole", l); for (const a of la) if (!lu.lus.includes(a.nom)) lu.lus.push(a.nom); }
+    muets = x || lu ? 0 : muets + 1; fins = r.fin === "conclure" || part ? fins + 1 : 0; if (part) la.delete(p);
+    // On ne se quitte pas tant que quelqu'un de présent n'a pas pu dire un mot.
+    const tus = [...la].filter(a => a !== p && !rep.some(z => z.a === a.id) && !vus.has(a)); if (!tus.length && (fins >= 2 || muets >= la.size)) break;
+    // La parole va à celui à qui l'on s'adresse, sauf si quelqu'un attend depuis trop longtemps.
+    const eux = [...la].filter(a => a !== p), der = a => rep.findLastIndex(z => z.a === a.id), oubli = eux.sort((a, b) => der(a) - der(b))[0];
+    p = (fins >= 2 && tus[0]) || (eux.length > 1 && (der(oubli) < 0 ? rep.length > la.size : rep.length - 1 - der(oubli) > la.size * 2)) ? tus[0] || oubli : eux.find(a => a.nom === r.a) || oubli; if (!p) break;
   }
-  return dit;
+  return { rep, stop };
 }
 async function rencontre(v, l, g, q) {
   if (S.parle?.tr === S.tour && S.parle.l.includes(l)) return "ok"; q ||= { genre: "libre", aff: null };
-  let joue = null; if (q.tetes) { joue = await jouerScene(v, l, g, q); if (joue === "stop") return "stop"; if (joue.length < 2) joue = null; }
-  const noms = g.map(a => a.nom), ids = g.map(a => a.id), passe = S.journal.filter(e => e.k === "discussion" && e.d && e.a.filter(i => ids.includes(i)).length > 1).slice(-2);
-  const temoins = S.journal.filter(e => ["evenement", "regle", "activite", "tenue"].includes(e.k) && e.tr >= S.tour - enTours(1) && (e.k === "evenement" || e.k === "regle" ? g.some(a => connait(a, e)) : e.a.some(i => ids.includes(i)))).slice(-10);
-  const paires = g.flatMap((a, i) => g.slice(i + 1).map(o => { const f = a.fils[o.id]; return `- ${a.nom} et ${o.nom} : ${f?.st ? `${f.st}, ` : ""}${lien(a.rel[o.id])} côté ${a.nom}, ${lien(o.rel[a.id])} côté ${o.nom}. ${f ? `Ils se ${f.tu ? "tutoient" : "vouvoient"}. Dernière fois (jour ${jour(f.t)}, ${horloge(f.t)}) : ${f.x}` : "Ils ne se sont encore jamais vraiment parlé."}`; }));
-  const inconnus = S.ville.objets.filter(o => o.anonyme && o.nom === SANS_NOM), susp = enSuspens(g), A = q.aff, R = q.rdv, grave = !!(A || R), finir = A && (A.n >= 1 || R), eco = Pont.budget?.eco, [mini, maxi] = eco ? [8, 12] : grave ? [16, 24] : [12, 18];
-  const p = `Tu ${joue ? "tires le bilan d'" : "écris "}une scène entre habitants d'un petit village de fiction. ${joue ? "Le bilan découle de ce qui a été dit, et rien ne contredit les faits ci-dessous." : "Le spectateur la lit comme une scène de bonne série : il s'y passe quelque chose, et à la fin le village n'est plus tout à fait le même. Rien ne contredit les faits ci-dessous."}
+  const noms = g.map(a => a.nom), ids = g.map(a => a.id), A = q.aff, R = q.rdv, eco = Pont.budget?.eco, [mini, maxi] = eco || !q.fort ? [6, 9] : [8, 14];
+  const temoins = S.journal.filter(e => ["evenement", "regle"].includes(e.k) && minutes() - e.t < 240 && g.some(a => connait(a, e))).slice(-5);
+  const paires = g.flatMap((a, i) => g.slice(i + 1).map(o => { const f = a.fils[o.id]; return `- ${a.nom} et ${o.nom} : ${f ? `${f.st ? f.st + ", " : ""}${lien((a.rel[o.id] + o.rel[a.id]) / 2)}. Ils se ${f.tu ? "tutoient" : "vouvoient"}. Où ils en étaient (jour ${jour(f.t)}, ${horloge(f.t)}) : ${f.x}` : "ne se sont encore jamais parlé. Ils se vouvoient."}`; }));
+  const inconnus = S.ville.objets.filter(o => o.anonyme && o.nom === SANS_NOM), textes = textesConnus(g), lettre = A && !A.secret && /lettre|feuillet|message|carnet|papier|enveloppe/i.test(A.x + A.fait) && !textes.length;
+  const base = `${cadre()}
 
-LIEU : ${nomLieu(l)}. MOMENT : ${quand()}. Présents : ${noms.join(", ")}, et personne d'autre. Ailleurs, et donc incapables de parler ou d'arriver : ${S.agents.filter(o => !g.includes(o)).map(o => `${o.nom} (${nomLieu(o.lieu)}, ${o.detail || acteDe(o).inf})`).join(", ") || "personne"}.
-LA VILLE : ${objetsTexte()}
-MOTS PROPRES AU VILLAGE : ${motsTexte()}. LOIS : ${loisTexte()}
+PERSONNAGES PRÉSENTS, et personne d'autre
+${g.map(a => `### ${portrait(a)}
+Était en train de : ${faitQuoi(a)}. Se dit : ${a.pensee || "rien de particulier"} Compte faire : ${a.intention || "rien de précis"}.
+A appris : ${a.sait.slice(-3).map(z => `[${z.r}] ${z.x}`).join(" ; ") || "rien de particulier"}.`).join("\n")}
+Ailleurs, donc absents de la scène : ${S.agents.filter(o => !g.includes(o)).map(o => o.nom).join(", ") || "personne"}.
 
-PERSONNAGES
-${g.map(a => { const vx = rappel(a, noms.filter(n => n !== a.nom).join(" ") + " " + a.intention + " " + (A?.x || ""), 3); return `### ${fiche(a)}
-${vx.length ? `Souvenirs anciens : ${vx.map(s => `[j${jour(s.t)}] ${s.x}`).join(" ")}\n` : ""}Sait ou croit savoir :
-${saitDe(a, 6)}
-En ce moment : ${a.detail || acteDe(a).inf}. Pensée secrète : ${a.pensee || "aucune"}. Ce que ${a.nom} cherche : ${a.intention || "rien de précis"}.`; }).join("\n\n")}
-
-OÙ ILS EN SONT
+LEURS RELATIONS
 ${paires.join("\n")}
 
-AFFAIRES EN SUSPENS
-${susp.map(z => affaireTexte(z) + (z.secret ? ` SECRET connu de toi seul, vrai et à révéler quand quelqu'un va au bout : ${z.secret}` : "")).join("\n") || "aucune"}
+FAITS ÉTABLIS, à ne jamais contredire
+${faitsPour(g)}
+${temoins.map(e => `- [jour ${jour(e.t)}, ${horloge(e.t)}${e.vu ? `, vu par ${g.filter(a => connait(a, e)).map(a => a.nom).join(" et ")}` : ""}] ${e.h ? e.h + " : " : ""}${e.x}`).join("\n")}
+${S.lois.length ? `Lois : ${loisTexte()}` : ""}${S.ville.objets.length ? `\nÀ voir au village : ${objetsTexte()}` : ""}
 
-TEXTES (lettres, affiches, tracts)
-${ecritsTexte(g)}
+LEURS DERNIÈRES CONVERSATIONS
+${conversationsDe(g)}`;
+  // Mode normal : de vrais tours de parole. Mode économe : la scène est écrite en un seul appel.
+  const tours = eco ? null : await converser(v, l, g, q); if (S !== v || (tours && !tours.rep.length)) return S !== v || tours?.stop ? "stop" : "ok";
+  const CORPS = `"resume": "ce qui s'est passé, 1 à 2 phrases claires", "change": "ce qui est différent après, 1 phrase, ou vide si rien d'important", "faits": [{"x": "fait nouveau et durable établi par la scène, compréhensible seul, avec les prénoms", "sus": ["prénoms présents qui le savent"]}], "affaires": [{"id": "identifiant comme q3, ou nouveau", "question": "si nouveau : le problème concret à régler, 1 phrase", "fait": "où on en est", "clos": true ou false}], "ecrits": [{"id": "identifiant comme t4, ou nouveau", "nom": "la lettre de…", "de": "auteur", "texte": "si nouveau : texte intégral"}], ${eco ? '"transferts": [{"de": "qui donne", "a": "qui reçoit", "objet": "nom de l\'objet, ou vide", "pieces": nombre}], ' : ""}"rendezvous": {"qui": ["prénoms présents"], "lieu": "${Object.keys(LIEUX).filter(x => !/^maison/.test(x)).join("|")}", "heure": "HH:MM", "quoi": "ce qu'ils vont y faire, verbe à l'infinitif, 12 mots max"} ou null, "suite": "où en est leur relation, 1 phrase", "relation": {"entre": ["prénom", "prénom"], "devient": "${STATUTS.join("|")}"} ou null, "transmis": [{"de": "prénom", "a": "prénom", "info": "identifiant comme r3", "version": "ce que l'autre en retient"}], ${inconnus.length ? '"mots": [{"qui": "prénom", "mot": "nom donné à la chose inconnue", "sens": "...", "objet": "son id"}], ' : ""}"bilan": [{"qui": "prénom", "liens": {"autre prénom": entier de -10 à 10}, "bonheur": -10 à 10, "stress": -10 à 10, "sentiments": -10 à 10, "education": 0 à 5, "emotion": "1 à 3 mots", "souvenir": "ce qu'il ou elle retient, à la 1re personne, 1 phrase précise", "pensee": "ce qu'il ou elle se dit en repartant, 1 phrase claire à la 1re personne", "projet": null, ou {"etape": "prochaine chose à faire pour son projet après cette scène", "obstacle": "ce qui manque encore, ou vide"} si la scène l'a fait avancer ou l'a bloqué, "ensuite": "vide le plus souvent. Seulement si cette scène oblige à changer tout de suite de programme : ce qu'il ou elle part faire"}]}
+${eco ? "Une vente fait deux transferts : l'objet dans un sens, les pièces dans l'autre. " : ""}"affaires" : au plus une nouvelle, et seulement pour un vrai problème. "faits", "ecrits", "transferts", "transmis" restent vides si rien de tel n'a lieu. Rendez-vous seulement s'il est convenu dans la scène. "bilan" : une entrée par personne présente (${noms.join(", ")}).`;
+  const p = tours ? `Tu es responsable de la continuité d'un feuilleton réaliste sur la vie d'un petit village. Une conversation vient d'avoir lieu. Tu la relis, puis tu notes ce qu'elle change.
 
-LEURS DERNIÈRES CONVERSATIONS, MOT POUR MOT
-${passe.map(e => `[jour ${jour(e.t)}, ${horloge(e.t)}, ${e.h}]\n${e.d.map(q => `${nomA(q.a, e.t)} : ${q.x}`).join("\n")}`).join("\n\n") || "aucune"}
+${base}
 
-FAITS RÉCENTS
-${temoins.map(e => `[${horloge(e.t)}${e.vu ? `, su seulement par ${g.filter(a => connait(a, e)).map(a => a.nom).join(" et ")}` : ""}] ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "rien de notable"}
-${inconnus.length ? `Une chose dont personne ne connaît le nom est apparue : ${inconnus.map(o => `${o.id}, ${o.x}`).join(" ; ")}. S'ils en parlent, ils doivent bien l'appeler d'une manière ou d'une autre.` : ""}
-${joue ? `LA SCÈNE, TELLE QU'ELLE A EU LIEU
-${joue.map(q => `${S.agents[q.a].nom} : ${q.g ? `(${q.g}) ` : ""}${q.x}   (pensait : ${q.p})`).join("\n")}` : `CETTE SCÈNE
-${R ? `Ils avaient rendez-vous pour ceci : ${R.quoi}. La scène montre cette chose EN TRAIN DE SE FAIRE, du début jusqu'à son résultat.` : ""}
-${A ? `Elle fait avancer l'affaire [${A.id}]${finir ? ". Elle a déjà assez traîné : la scène lui donne son DÉNOUEMENT, clair et irréversible (clos = true)" : ""}. N'en dévie que si un personnage a une raison bien plus forte.` : "Rien ne presse entre eux : pars d'un désir, d'un désaccord, d'un secret, d'une lecture ou d'un besoin d'argent, et ouvre une histoire qui donnera envie de connaître la suite, ou règle-la sur-le-champ."}
-Façons d'être ensemble : ${Object.entries(ECHANGES).map(([k, x]) => `${k} (${x.inf})`).join(", ")}. Dernières jouées, à éviter : ${S.journal.filter(e => e.d && e.i).slice(-4).map(e => e.i).join(", ") || "aucune"}.
+LA CONVERSATION (${nomLieu(l)}, ${quand()})
+Pourquoi : ${q.motif?.() || "ils se croisent."}
+${ditTexte(tours.rep)}
+Affaires déjà ouvertes au village, à reprendre par leur identifiant au lieu d'en ouvrir une semblable : ${ouvertes().map(affaireTexte).join(" ; ") || "aucune"}
+${A ? `Affaire en cours : ${affaireTexte(A)}${A.secret ? ` La vérité : ${A.secret}` : ""}` : ""}
 
-MÉTHODE
-1. Pose LA question que se pose le spectateur, puis un déroulé de 4 à 6 temps : l'attaque, un obstacle, un fait nouveau qui change la donne, le moment décisif, ce que cela coûte ou apporte.
-2. Tout ce qui est annoncé se fait DANS la scène. On ouvre la lettre : on la lit, et son texte est entendu mot pour mot. On goûte : on dit le goût. On parie : on joue et quelqu'un perd. On avoue : l'aveu est prononcé. Interdit de finir sur « on verra », « allons-y », une promesse de le faire plus tard ou un secret toujours caché.
-3. Si une chose restée floue doit être révélée (contenu d'une lettre, cause d'un bruit, identité d'un auteur), INVENTE-la maintenant : précise, surprenante, compatible avec les faits, liée aux gens d'ici. Elle devient vraie pour toujours. N'utilise pas ce droit pour ajouter un habitant ou contredire un souvenir. Les habitants sont arrivés au village le matin du jour 1 sans se connaître : un passé inventé s'est déroulé ailleurs, avant, et ne les a pas réunis, sauf s'ils découvrent maintenant, avec stupeur, un lien précis et crédible. Ce qui reste ouvert doit pouvoir se régler entre gens présents au village ; s'il faut quelqu'un de l'extérieur, nomme-le et dis pourquoi il viendrait.
-4. ${mini} à ${maxi} répliques, de longueurs très inégales : certaines de 3 mots, d'autres de 40 à 60 quand on raconte, avoue ou s'emporte. Chacune répond à la précédente et apporte du neuf. On s'interrompt, on se trompe, on hésite, on change d'avis, on plaisante mal, on parle d'une chose pour en éviter une autre. Pas de politesses vides, pas de tour de table où chacun dit sa phrase, pas de manie ni de métier rappelés à chaque réplique : une fois par scène au plus. Formules usées, interdites : « marché conclu », « promis », « quelle belle scène », les proverbes en série, et ces fins déjà entendues : ${S.journal.filter(e => e.d).slice(-4).map(e => `« ${court(e.d.at(-1).x, 70)} »`).join(", ") || "aucune"}.
-5. Chacun a sa voix : vocabulaire, rythme, façon de se défendre. Leurs intérêts peuvent s'opposer, et rien n'oblige à finir d'accord. Une réplique peut porter un geste visible, une sur trois environ.
-6. Garde le tutoiement ou le vouvoiement habituel. Un personnage ne sait que ce qu'il a vécu, lu ou entendu : pas d'allusion à la pensée secrète d'un autre. Sur les personnes réelles citées par la presse, aucun fait inventé. En français parlé, sans tirets longs. Tout public.`}
+1. RELECTURE. Cherche, réplique par réplique : une phrase obscure ou imagée ; une faute de français ou une tournure qu'on ne dirait pas ; une réponse sans rapport avec ce qui précède ; une contradiction avec les faits, l'heure, le cadre ou les conversations passées ; quelqu'un qui sait ce qu'il ne peut pas savoir ; un habitant ou un événement inventé ; une répétition. Corrige seulement ce qui pose problème, en gardant le sens, la voix et la longueur. Supprime une réplique inutile si les voisines s'enchaînent sans elle. Une conversation claire ne demande aucune correction.
+2. BILAN. Il découle uniquement de ce qui a été dit et fait ci-dessus. Les objets et pièces donnés entre parenthèses ont déjà changé de mains. Une affaire réglée, ou que tout le monde laisse tomber, est close.
+${CLAIR}
 
 Réponds seulement par un objet JSON, dans cet ordre :
-{${joue ? "" : '"question": "la question du spectateur", "deroule": ["4 à 6 temps, 15 mots max chacun"], "enjeux": {"prénom": "ce qu\'il ou elle veut ici, et ce qu\'il ou elle risque"}, '}"interaction": "${Object.keys(ECHANGES).join("|")}", "sujet": "le sujet, 1 phrase", "titre": "6 mots max", "tutoiement": true ou false, ${joue ? "" : '"repliques": [{"qui": "prénom", "geste": "commence par un verbe, sans sujet, comme : serre le torchon. 8 mots max, ou vide", "texte": "..."}], '}"resume": "ce qui s'est passé, 2 phrases factuelles, avec ce qui a été révélé", "change": "ce qui est différent dans le village après cette scène, 1 phrase concrète", "affaires": [{"id": "identifiant comme q3, ou nouveau", "question": "si nouveau : ce qui reste ouvert, 1 phrase", "fait": "ce qui est maintenant établi, précis", "clos": true ou false}], "ecrits": [{"id": "identifiant comme t4, ou nouveau", "nom": "la lettre de…", "de": "auteur", "texte": "si nouveau : texte intégral, 2 à 8 phrases, tel qu'il a été lu ou écrit dans la scène"}], "rendezvous": {"qui": ["prénoms présents"], "lieu": "${Object.keys(LIEUX).filter(x => !/^maison/.test(x)).join("|")}", "heure": "HH:MM, le plus tôt possible", "quoi": "ce qu'ils vont y FAIRE ensemble, 12 mots max"} ou null, "suite": "où en sont-ils maintenant l'un avec l'autre, 1 phrase", "relation": {"entre": ["prénom", "prénom"], "devient": "${STATUTS.join("|")}"} ou null, "engagements": [{"qui": ["prénoms"], "quoi": "promesse sans rendez-vous"}], "transmis": [{"de": "prénom", "a": "prénom", "info": "identifiant entre crochets, comme r3", "version": "ce que l'auditeur en retient, déformé ou non selon ce qui a été dit"}], "mots": [{"qui": "prénom", "mot": "mot nouveau employé dans la scène", "sens": "...", "objet": "id si le mot nomme une chose"}], "bilan": [{"qui": "prénom", "liens": {"autre prénom": entier de -15 à 15}, "bonheur": -12 à 12, "stress": -12 à 12, "sentiments": -12 à 12, "education": 0 à 5, "emotion": "1 à 3 mots", "souvenir": "ce que ce personnage retient de précis, à la 1re personne", "evolution": {"trait": "${Object.keys(TRAITS).join("|")}", "delta": -4 à 4, "raison": "courte"} ou null}], "echange": {"de": "prénom", "a": "prénom", "pieces": nombre, "objet": "nom ou vide"} ou null}
-"ecrits", "engagements", "transmis" et "mots" sont vides si rien de tel n'a eu lieu. Un rendez-vous seulement si la scène demande une vraie suite ailleurs. "bilan" contient une entrée par personne présente (${noms.join(", ")}) et découle de la scène.`;
+{"corrections": [{"n": numéro, "texte": "réplique entière corrigée"}], "supprimer": [numéros], "sujet": "de quoi ils ont parlé, 1 phrase", "interaction": "${Object.keys(ECHANGES).join("|")}", "titre": "6 mots max, concret", "tutoiement": true si tous sont passés au tutoiement, ${CORPS}` : `Tu écris une scène d'un feuilleton réaliste sur la vie d'un petit village. Le spectateur doit y croire et tout comprendre.
+
+${base}
+
+LIEU ET MOMENT : ${nomLieu(l)}, ${quand()}.
+POURQUOI ILS SE PARLENT
+${q.motif?.() || "Ils se croisent."}
+${A ? `Affaire à faire avancer : ${affaireTexte(A)}${A.secret ? ` La vérité, que tu es seul à connaître et qui peut être découverte : ${A.secret}` : ""}${A.n >= 2 ? " Elle a assez duré : règle-la dans cette scène, ou montre qu'ils la laissent tomber (clos = true)." : ""}` : ""}
+${textes.length ? `Textes connus : ${ecritsTexte(g)}` : ""}${lettre ? "Ce texte n'a jamais été rédigé : s'ils le lisent, écris-le en entier, simple, crédible et compatible avec le cadre." : ""}${inconnus.length ? `Une chose que personne ne sait nommer est apparue : ${inconnus.map(o => `${o.id}, ${o.x}`).join(" ; ")}.` : ""}
+
+COMMENT L'ÉCRIRE
+1. Une scène, un sujet. Il vient de leur vie : le travail, l'argent, un service, un projet, un désaccord, une nouvelle. Quelqu'un veut quelque chose de précis, l'autre a une bonne raison d'accepter, de refuser ou de poser une condition. À la fin, on sait ce qui est décidé, même si c'est peu.
+2. ${mini} à ${maxi} répliques, 5 à 25 mots en général, davantage si quelqu'un explique ou raconte. Chaque réplique répond clairement à la précédente.
+3. ${CLAIR} L'humour est permis s'il se comprend tout de suite.
+4. Les personnages ne savent que ce qui est écrit plus haut pour eux. N'invente aucun autre personnage, objet important, événement passé au village ni secret. Un détail sur leur vie d'avant est permis s'il est banal et sert le sujet.
+5. Le caractère se voit dans ce que chacun veut et refuse, pas dans des tics. N'évoque pas leurs petites manies.
+6. Des inconnus restent polis et un peu réservés. La confiance, l'amitié ou la dispute se gagnent peu à peu. On n'avoue pas ses secrets à quelqu'un qu'on vient de rencontrer.
+7. Si quelque chose est annoncé et peut se faire ici, cela se fait dans la scène.
+Sur les personnes réelles citées par la presse, aucun fait inventé.
+
+Réponds seulement par un objet JSON, dans cet ordre :
+{"sujet": "de quoi ils parlent, 1 phrase", "veut": {"prénom": "ce qu'il ou elle veut obtenir"}, "decision": "ce qui est décidé ou appris à la fin", "interaction": "${Object.keys(ECHANGES).join("|")}", "titre": "6 mots max, concret", "tutoiement": true ou false, "repliques": [{"qui": "prénom", "geste": "action utile et visible, commençant par un verbe, 8 mots max, le plus souvent vide", "texte": "..."}], ${CORPS}`;
   let r;
-  try { r = await demander(p, false, "low"); } catch (e) { console.error("Rencontre perdue", e); return S !== v || fatale(e) ? "stop" : "ok"; }
+  let stop = !!tours?.stop;
+  if (stop) r = {}; else try { r = await demander(p, false, "low"); } catch (e) { console.error("Bilan perdu", e); if (S !== v) return "stop"; stop = !!fatale(e); if (!tours) return stop ? "stop" : "ok"; r = {}; }
   if (S !== v) return "stop";
   const par = n => g.find(a => a.nom === n);
-  const rep = joue || (Array.isArray(r.repliques) ? r.repliques : []).filter(q => q && par(q.qui) && court(q.texte)).slice(0, 30).map(q => ({ a: par(q.qui).id, x: court(q.texte, 600), ...(court(q.geste) ? { g: gesteNet(q.geste) } : {}) }));
-  if (!rep.length) return "ok";
+  let rep;
+  if (tours) {
+    const L = x => Array.isArray(x) ? x : [], n = new Map(L(r.corrections).filter(q => court(q?.texte)).map(q => [Math.round(nombre(q.n)), court(q.texte, 1200)])), x = new Set(L(r.supprimer).map(q => Math.round(nombre(q))));
+    const net = tours.rep.map((q, i) => n.has(i + 1) ? { ...q, x: n.get(i + 1) } : q).filter((q, i) => !x.has(i + 1)); rep = net.length >= Math.ceil(tours.rep.length / 2) ? net : tours.rep;
+  } else rep = (Array.isArray(r.repliques) ? r.repliques : []).filter(q => q && par(q.qui) && court(q.texte)).slice(0, REPLIQUES).map(q => ({ a: par(q.qui).id, x: court(q.texte, 1200), ...(court(q.geste) ? { g: gesteNet(q.geste) } : {}) }));
+  if (!rep.length) return stop ? "stop" : "ok";
   if (S.parle?.tr !== S.tour) S.parle = { tr: S.tour, l: [] }; S.parle.l.push(l);
   const genre = ECHANGES[r.interaction] ? r.interaction : "discuter", E = ECHANGES[genre];
-  noter("discussion", court(r.resume, 420), { a: g.map(a => a.id), h: court(r.titre, 80) || "Conversation", l, i: genre, ...(court(r.change) ? { f: court(r.change, 260) } : {}), d: rep, ...(joue ? { tetes: 1 } : {}) });
+  noter("discussion", court(r.resume, 420) || `${noms.join(" et ")} ont parlé ensemble.`, { a: g.map(a => a.id), h: court(r.titre, 80) || "Conversation", l, i: genre, ...(court(r.change) ? { f: court(r.change, 260) } : {}), d: rep });
   if (court(r.sujet)) { S.sujets.push({ j: jour(minutes()), x: court(r.sujet, 160) }); if (S.sujets.length > 60) S.sujets.shift(); }
-  for (const q of rep) dire(q.a, q.x, "parole", l);
+  if (!tours) for (const q of rep) dire(q.a, q.x, "parole", l);
   if (R) for (const a of g) if (a.rdv?.quoi === R.quoi) a.rdv = null;
+  for (const f of (Array.isArray(r.faits) ? r.faits : []).slice(0, 4)) etablir(f?.x, (Array.isArray(f?.sus) ? f.sus : noms).filter(n => noms.includes(n)));
   for (const a of g) {
-    a.vif = minutes(); const b = (Array.isArray(r.bilan) ? r.bilan : []).find(q => q?.qui === a.nom) || {};
+    a.vif = minutes(); a.garde = 0; a.messages = a.messages.filter(m => !noms.includes(m.de)); const b = (Array.isArray(r.bilan) ? r.bilan : []).find(q => q?.qui === a.nom) || {};
     bouger(a, "relations", 14); for (const k in E.e) bouger(a, k, E.e[k]);
-    for (const k of ["bonheur", "stress", "sentiments"]) bouger(a, k, borne(nombre(b[k]), -12, 12));
+    for (const k of ["bonheur", "stress", "sentiments"]) bouger(a, k, borne(nombre(b[k]), -10, 10));
     bouger(a, "education", borne(nombre(b.education), 0, 5));
-    for (const o of g) if (o !== a) a.rel[o.id] = borne(a.rel[o.id] + borne(nombre(b.liens?.[o.nom], 2), -15, 15) + E.l, -100, 100);
-    a.emotion = court(b.emotion, 40) || a.emotion;
-    retenir(a, court(b.souvenir, 200) || court(r.resume, 200)); evoluer(a, b.evolution);
+    for (const o of g) if (o !== a) a.rel[o.id] = borne(a.rel[o.id] + borne(nombre(b.liens?.[o.nom], 2), -10, 10) + E.l, -100, 100);
+    a.emotion = court(b.emotion, 40) || a.emotion; retenir(a, court(b.souvenir, 200) || court(r.resume, 200));
+    if (court(b.pensee)) { a.pensee = court(b.pensee, 280); noter("pensee", a.pensee, { a: [a.id], h: a.emotion }); }
+    if (a.projet && court(b.projet?.etape)) a.projet = { ...a.projet, etape: court(b.projet.etape, 220).replace(/[.\s]+$/, ""), obstacle: court(b.projet.obstacle, 220).replace(/[.\s]+$/, "") };
+    if (court(b.ensuite)) { a.intention = court(b.ensuite, 200); a.imprevu ||= `tu viens de parler avec ${noms.filter(n => n !== a.nom).join(" et ")}, et tu comptes maintenant faire ceci : ${a.intention}`; }
   }
-  majAffaires(r.affaires, noms, A); for (const e of (Array.isArray(r.ecrits) ? r.ecrits : []).slice(0, 2)) garderEcrit(e, g);
+  majAffaires(r.affaires, noms, A); for (const e of (Array.isArray(r.ecrits) ? r.ecrits : []).slice(0, 2)) garderEcrit(e, g); if (!tours) transferer(r.transferts, g, l);
   for (const q of (Array.isArray(r.mots) ? r.mots : []).slice(0, 2)) if (par(q?.qui)) forger(par(q.qui), q);
   for (const q of (Array.isArray(r.transmis) ? r.transmis : []).slice(0, 4)) { const de = par(q?.de), a = par(q?.a), s = de?.sait.find(z => z.r === q.info); if (s && a && a !== de) apprendre(a, s.r, court(q.version, 260) || s.x, { de: de.nom }); }
-  const suite = court(r.suite, 240) || court(r.change, 240); if (suite) for (const a of g) for (const o of g) if (o !== a) a.fils[o.id] = { x: suite, t: Math.round(minutes()), tu: !!r.tutoiement, ...(a.fils[o.id]?.st ? { st: a.fils[o.id].st } : {}) };
+  const suite = court(r.suite, 240) || court(r.resume, 240) || `Ils ont parlé : « ${court(rep.at(-1).x, 120)} »`; for (const a of g) for (const o of g) if (o !== a) a.fils[o.id] = { x: suite, t: Math.round(minutes()), tu: typeof r.tutoiement === "boolean" ? r.tutoiement : !!a.fils[o.id]?.tu, ...(a.fils[o.id]?.st ? { st: a.fils[o.id].st } : {}) };
   const [n1, n2] = (Array.isArray(r.relation?.entre) ? r.relation.entre : []).map(par); if (n1 && n2 && n1 !== n2 && STATUTS.includes(r.relation.devient)) for (const [a, o] of [[n1, n2], [n2, n1]]) if (a.fils[o.id]) a.fils[o.id].st = r.relation.devient;
-  for (const e of (Array.isArray(r.engagements) ? r.engagements : []).slice(0, 3)) { const x = court(e?.quoi, 160); if (x) for (const n of [].concat(e.qui || [])) { const a = par(n); if (a) { a.engagements.push({ t: Math.round(minutes()), x: `${x} (avec ${g.filter(o => o !== a).map(o => o.nom).join(" et ")})` }); if (a.engagements.length > 4) a.engagements.shift(); a.imprevu = `tu viens de t'engager : ${x}`; } } }
   if (r.rendezvous) fixerRdv(r.rendezvous, g, (Array.isArray(r.affaires) ? r.affaires : []).map(z => ouvertes().find(o => o.id === z?.id)).find(Boolean) || enSuspens(g).at(-1));
-  const x = r.echange, de = x && par(x.de), vers = x && par(x.a);
-  if (de && vers && de !== vers) {
-    const s = Math.floor(borne(nombre(x.pieces), 0, Math.min(100, de.argent))), objet = court(x.objet, 50);
-    de.argent -= s; vers.argent += s;
-    if (objet) { de.objets = de.objets.filter(o => o !== objet); vers.objets.push(objet); if (vers.objets.length > 6) vers.objets.shift(); }
-    if (s || objet) noter("activite", `${de.nom} donne ${[s && `${s} pièces`, objet].filter(Boolean).join(" et ")} à ${vers.nom}.`, { a: [de.id, vers.id], l });
-  }
-  return "ok";
+  return stop ? "stop" : "ok";
 }
 
-const PERSO_MJ = `Tu es Maître Corvin, vieux corbeau en haut-de-forme perché sur le clocher d'un petit village de fiction, et maître du jeu de cette simulation. Tu as été souffleur dans un théâtre ambulant et tu te considères comme le plus grand conteur vivant. Théâtral, vaniteux, narquois, gourmand de rebondissements, tu caches une vraie tendresse pour tes habitants. Tu vouvoies le spectateur. Tu as tes opinions : tu contestes, négocies, boudes, refuses une idée plate, exiges qu'on t'en convainque, et tu reconnais de mauvaise grâce une bonne idée. Tu ne cèdes pas à tout, mais tu n'es jamais insultant, et tu apaises vraiment les choses si le spectateur te demande sérieusement de tempérer. Tu ne sors jamais du rôle. Français soigné et vif, sans tirets longs. Tout public : jamais de mort ni de cruauté gratuite.`;
-const tableau = () => `MOMENT : ${quand()} (tour ${S.tour}).
+const PERSO_MJ = `Tu es Maître Corvin, vieux corbeau en haut-de-forme perché sur le clocher d'un petit village de fiction, et maître du jeu de cette simulation. Tu as été souffleur dans un théâtre ambulant et tu te considères comme le plus grand conteur vivant. Théâtral, vaniteux, narquois, gourmand de rebondissements, tu caches une vraie tendresse pour tes habitants. Tu vouvoies le spectateur. Tu as tes opinions : tu contestes, négocies, boudes, refuses une idée plate, exiges qu'on t'en convainque, et tu reconnais de mauvaise grâce une bonne idée. Tu ne cèdes pas à tout, mais tu n'es jamais insultant, et tu apaises vraiment les choses si le spectateur te demande sérieusement de tempérer. Tu ne sors jamais du rôle. Ton ton est théâtral, mais chaque phrase se comprend à la première lecture : dis clairement qui fait quoi, sans énigme ni image compliquée. Français correct et simple, sans tirets longs. Tout public : jamais de mort ni de cruauté gratuite.`;
+const tableau = () => `${cadre()}
+
+MOMENT : ${quand()} (tour ${S.tour}).
 HABITANTS
-${S.agents.map(a => `* ${fiche(a)}\n  Fait : ${a.detail || acteDe(a).inf} (${nomLieu(a.lieu)}). Pense : ${a.pensee || "?"} Veut : ${a.intention || "?"}`).join("\n")}
+${S.agents.map(a => `* ${fiche(a)}\n  En ce moment : ${faitQuoi(a)} (${nomLieu(a.lieu)}). Pense : ${a.pensee || "?"} Veut : ${a.intention || "?"}`).join("\n")}
 JOURNAL RÉCENT
 ${S.journal.filter(e => e.k !== "pensee" && e.k !== "intention").slice(-18).map(e => `[${horloge(e.t)}${e.vu ? ", connu de " + (e.vu.map(i => nomA(i, e.t)).join(" et ") || "personne") : ""}] ${e.h ? e.h + " : " : ""}${e.x}`).join("\n") || "rien encore"}
 RÈGLES : ${Object.keys(REGLES).map(k => `${k} ×${S.regles[k]}`).join(", ")}. Lois votées par les habitants : ${loisTexte()}. Lieux fermés par toi : ${Object.keys(S.ferme).filter(l => S.ferme[l] >= S.tour).join(", ") || "aucun"}.
@@ -403,7 +474,7 @@ function tensions() {
 const calme = () => minutes() - Math.max(450, ...S.journal.filter(e => e.k === "discussion" || e.k === "evenement" && e.or !== "r").map(e => e.t));
 async function maitre() {
   const v = S, j = jour(minutes()); S.mj.plumes = Math.min(PLUMES.max, S.mj.plumes + S.pas / 60 * anime().plumes);
-  if (S.mj.dort === j || nuit()) return "ok"; const attend = S.tour - S.mj.dernier; if (attend < enTours(S.mj.promesse ? 1 : anime().corvin) || S.mj.plumes < 1) return "ok"; S.mj.dernier = S.tour;
+  if (S.mj.dort === j || nuit() || S.tour < enTours(2)) return "ok"; const attend = S.tour - S.mj.dernier; if (attend < enTours(S.mj.promesse ? 1 : anime().corvin) || S.mj.plumes < 1) return "ok"; S.mj.dernier = S.tour;
   const p = `${PERSO_MJ}
 
 ${tableau()}
@@ -414,10 +485,10 @@ Emplacements libres dehors : ${Object.keys(EMPLACEMENTS).filter(e => !S.ville.ob
 DERNIERS MOTS AVEC LE SPECTATEUR
 ${S.mj.chat.slice(-6).map(m => `${m.de === "vous" ? "Spectateur" : "Toi"} : ${m.x}`).join("\n") || "aucun"}
 
-C'est ton tour d'intervenir. Chaque action te coûte des plumes, qui repoussent d'une par heure. Attise d'abord ce qui couve déjà, au lieu d'inventer : chaque chose découle de ce qui s'est passé et met les personnages face à un choix. Si une affaire attend quelqu'un de l'extérieur, fais-le venir comme voyageur. N'interromps jamais une révélation ou un geste décisif en cours : laisse-le aller au bout, puis joue de ses conséquences. ${ouvertes().length >= 3 ? "Trop d'affaires traînent : n'ouvre pas de mystère, pousse l'une d'elles vers son dénouement." : "Si tu lances un mystère, tu en connais la réponse dès maintenant."} ${calme() >= 120 && S.animation ? `Il ne s'est rien passé de marquant depuis ${Math.round(calme() / 60)} heures et le spectateur s'ennuie : interviens avec au moins une action qui oblige des habitants à se rencontrer ou à choisir.` : S.animation ? "Interviens si une occasion se présente, abstiens-toi si le village vit déjà bien sans toi." : "Ne rien faire est souvent le meilleur choix."} Les habitants créent, votent et se disputent sans toi. Ne t'acharne pas sur un habitant et laisse respirer quand tout va mal. La nuit, reste discret : n'interromps le sommeil que pour une vraie raison. Si tu as promis quelque chose au spectateur, tiens parole ou explique ton refus.
+C'est ton tour d'intervenir. Chaque action te coûte des plumes, qui repoussent d'une par heure. Tes meilleures interventions sont des situations de la vie d'un village, claires et concrètes, qui obligent des habitants à choisir, à s'entraider ou à s'opposer : une fuite d'eau chez quelqu'un, une livraison qui manque, une subvention pour un seul projet, une panne de four un jour de marché, un visiteur, une facture, un orage, une place à partager. Pars de leurs projets et de leurs désaccords. Évite les objets mystérieux, les signes et les coïncidences. Ce que tu annonces doit être possible dans le cadre, à l'heure qu'il est. Si une affaire attend quelqu'un de l'extérieur, fais-le venir comme voyageur. N'interromps jamais une révélation ou un geste décisif en cours : laisse-le aller au bout, puis joue de ses conséquences. ${ouvertes().length >= 3 ? "Trop d'affaires traînent : n'ouvre pas de mystère, pousse l'une d'elles vers son dénouement." : "Si tu lances un mystère, sa réponse dit qui, où et quand, et reste compatible avec le cadre."} ${calme() >= 120 && S.animation ? `Il ne s'est rien passé de marquant depuis ${Math.round(calme() / 60)} heures et le spectateur s'ennuie : interviens avec au moins une action qui oblige des habitants à se rencontrer ou à choisir.` : S.animation ? "Interviens si une occasion se présente, abstiens-toi si le village vit déjà bien sans toi." : "Ne rien faire est souvent le meilleur choix."} Les habitants créent, votent et se disputent sans toi. Ne t'acharne pas sur un habitant et laisse respirer quand tout va mal. La nuit, reste discret : n'interromps le sommeil que pour une vraie raison. Si tu as promis quelque chose au spectateur, tiens parole ou explique ton refus.
 
 Actions possibles (0 à 2, dont une seule éclipse). Prix en plumes : ${Object.entries(PLUMES).filter(([k]) => k !== "max").map(([k, p]) => `${k} ${p}`).join(", ")}. Ajoute "demande": true à une action qui répond à une demande du spectateur.
-{"type":"evenement","titre":"...","texte":"2 phrases max, vu de l'extérieur","lieu":"id ou null","cibles":["prénoms touchés"],"effets":{"besoin":-25 à 25},"affaire":"id de l'affaire que tu fais avancer, ou vide","mystere":{"question":"ce que tout le monde voudra savoir","reponse":"la vérité, précise et liée aux gens d'ici"} ou null,"ecrit":{"nom":"la lettre de…","de":"auteur","texte":"texte intégral, 3 à 8 phrases"} ou null} : si une lettre, une affiche ou un message apparaît, "ecrit" est obligatoire
+{"type":"evenement","titre":"...","texte":"2 phrases max, vu de l'extérieur","lieu":"id ou null","cibles":["prénoms touchés"],"effets":{"besoin":-25 à 25},"affaire":"id de l'affaire que tu fais avancer, ou vide","mystere":{"question":"ce que tout le monde voudra savoir","reponse":"la vérité, précise et liée aux gens d'ici"} ou null,"objet":{"nom":"objet que quelqu'un a maintenant sur lui","a":"prénom"} ou null,"ecrit":{"nom":"la lettre de…","de":"auteur","texte":"texte intégral, 3 à 8 phrases"} ou null} : si une lettre, une affiche ou un message apparaît, "ecrit" est obligatoire
 {"type":"maladie","cible":"prénom","nom":"...","gravite":1 à 3,"texte":"..."}
 {"type":"guerison","cible":"prénom","texte":"..."}
 {"type":"etat","cible":"prénom","effets":{"besoin":-25 à 25,"argent":-30 à 30},"texte":"cause visible"}
@@ -460,7 +531,8 @@ function action(x) {
     noter("evenement", txt, { h: court(x.titre, 80) || "Événement", a: g.map(a => a.id), l: LIEUX[x.lieu] ? x.lieu : undefined });
     for (const a of g) { effets(a, x.effets, 25); a.reveil = true; a.imprevu = court(x.titre, 80) || "un événement"; retenir(a, txt); }
     const vus = g.length ? g : S.agents, noms = vus.map(a => a.nom), my = x.mystere, af = S.affaires.find(q => q.id === x.affaire && !q.clos); if (af) af.fait = txt; else if (court(my?.question)) nouvelleAffaire(my.question, noms, { secret: court(my.reponse, 400), fait: txt });
-    if (x.ecrit) garderEcrit(x.ecrit, []);
+    if (x.ecrit) garderEcrit(x.ecrit, []); const po = qui(x.objet?.a), no = court(x.objet?.nom, 50); if (po && no) { po.objets.push(no); if (po.objets.length > 6) po.objets.shift(); }
+    etablir(txt, noms);
     annonce(court(x.titre, 80), txt);
   } else if (x.type === "maladie" && c) {
     const g = Math.round(borne(nombre(x.gravite, 1), 1, 3)); c.maladie = { nom: court(x.nom, 60) || "un mal étrange", g, reste: 8 + g * 8 }; c.reveil = true; c.imprevu = "tu te sens malade"; bouger(c, "sante", -g * 6);
