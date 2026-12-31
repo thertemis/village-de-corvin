@@ -87,7 +87,8 @@ function creer(a, c) {
   if (a.argent < prix) return retenir(a, `Je voulais ${nom || idee}, mais je n'ai pas assez de pièces.`);
   const avant = ORIGINE; ORIGINE = "h"; a.creeJ = j; a.argent -= prix;
   const dit = (x, h, plus = {}) => { noter("evenement", x, { h, a: [a.id], ...plus }); retenir(a, x); };
-  if (c.type === "objet" || c.type === "commerce") { S.chantiers.push({ type: c.type, a: a.id, nom, idee, prix: c.type === "commerce" ? Math.round(borne(nombre(c.prix, 3), 1, 15)) : 0 }); retenir(a, `Je me suis lancé${a.g ? "" : "e"} : ${nom || idee}.`); }
+  if (c.type === "objet" || c.type === "commerce") { S.chantiers.push({ type: c.type, a: a.id, nom, idee, lieu: LIEUX[c.lieu] ? c.lieu : "", prix: c.type === "commerce" ? Math.round(borne(nombre(c.prix, 3), 1, 15)) : 0 }); retenir(a, `Je me suis lancé${a.g ? "" : "e"} : ${nom || idee}.`); }
+  if (c.type === "petit") { a.objets.push(nom || idee); if (a.objets.length > 6) a.objets.shift(); retenir(a, `J'ai fabriqué ceci, que je garde sur moi : ${nom || idee}.`); noter("activite", `${a.nom} fabrique un petit objet : ${nom || idee}. ${idee}`, { a: [a.id], l: a.lieu }); }
   if (c.type === "copier") batirPour(a, { ...o, id: "o" + Date.now().toString(36) + a.id, usure: 0, prix: 0, imite: o.auteur || "Corvin", nom: nom || o.nom, t: Math.round(minutes()) }, `${a.nom} copie ${o.nom}. ${idee}`);
   if (c.type === "reparer") { o.usure = 0; dit(`${a.nom} répare ${o.nom}. ${idee}`, `${o.nom} est réparé`, { pub: 1 }); }
   if (c.type === "detourner") { o.usage = court(c.nom, 60) || o.usage; o.detourne = a.nom; o.x = court(`${o.x} ${idee}`, 240); dit(`${a.nom} détourne ${o.nom}. ${idee}`, `${o.nom} change d'usage`, { pub: 1 }); }
@@ -98,10 +99,11 @@ function creer(a, c) {
   }
   ORIGINE = avant; dispatchEvent(new Event("culture"));
 }
-function batirPour(a, o, texte) {
-  const libre = Object.keys(EMPLACEMENTS).find(e => !S.ville.objets.some(q => q.ou === e)), ruine = S.ville.objets.filter(q => EMPLACEMENTS[q.ou] && q.usure >= 100)[0], ou = libre || ruine?.ou || (S.ville.objets.some(q => q.ou === chez(a)) ? null : chez(a));
+function batirPour(a, o, texte, lieu) {
+  // Là où son auteur l'a voulu si la place existe, sinon au premier emplacement libre.
+  const vide = e => !S.ville.objets.some(q => q.ou === e), libre = lieu && (Object.keys(EMPLACEMENTS).find(e => EMPLACEMENTS[e].l === lieu && vide(e)) || (!["parc", "pre", "place"].includes(lieu) && vide(lieu) && lieu)) || Object.keys(EMPLACEMENTS).find(vide), ruine = S.ville.objets.filter(q => EMPLACEMENTS[q.ou] && q.usure >= 100)[0], ou = libre || ruine?.ou || (S.ville.objets.some(q => q.ou === chez(a)) ? null : chez(a));
   if (!ou) { a.argent += 10; return retenir(a, `Plus de place au village pour ${o.nom}.`); }
-  const avant = ORIGINE; ORIGINE = "h"; o.auteur = a.nom; changerVille(v => placerObjet(v, o, ou)); noter("evenement", texte, { h: o.nom, a: [a.id], pub: 1 }); for (const q of S.agents) retenir(q, texte); annonce(o.nom, texte); ORIGINE = avant; dispatchEvent(new Event("atelier"));
+  const avant = ORIGINE; ORIGINE = "h"; o.auteur = a.nom; changerVille(v => placerObjet(v, o, ou)); texte += ` On le trouve ici : ${ouEst(o)}.`; noter("evenement", texte, { h: o.nom, a: [a.id], pub: 1 }); for (const q of S.agents) retenir(q, texte); annonce(o.nom, texte); ORIGINE = avant; dispatchEvent(new Event("atelier"));
 }
 async function sculpter(v, c) {
   const a = S.agents[c.a];
@@ -110,7 +112,7 @@ async function sculpter(v, c) {
 Sculpte cette chose avec des formes simples, en mètres, y vers le haut, sol à y=0, façade vers +z, dans un carré de 3 mètres. 8 à 24 pièces : {"forme":"${FORMES.join("|")}","pos":[x,y,z] du CENTRE,"taille":[largeur,hauteur,profondeur],"rot":[degrés x,y,z],"couleur":"#rrggbb","lumineux":true ou false}. Les pièces se touchent, rien ne flotte, la silhouette se reconnaît de loin, couleurs franches.${c.type === "commerce" ? " C'est un petit commerce : prévois un étal ou une enseigne." : ""} Le résultat a le charme du fait main.
 Réponds seulement par un objet JSON : {"nom":"...","description":"1 phrase","usage":"verbe à l'infinitif décrivant ce qu'on en fait","effets":{"besoin":-12 à 12} (besoins : ${Object.keys(BESOINS).join(", ")} ; faim et stress : haut = mauvais),"pieces":[...]}`);
   if (S !== v) return; const o = objetValide(r); if (!o) { a.argent += PRIX_CREATION[c.type]; return; }
-  o.nom = c.nom || o.nom; o.prix = c.prix; batirPour(a, o, c.type === "commerce" ? `${a.nom} ouvre ${o.nom}. ${c.idee} Prix : ${c.prix} pièces.` : `${a.nom} a fabriqué ${o.nom}. ${c.idee}`);
+  o.nom = c.nom || o.nom; o.prix = c.prix; batirPour(a, o, c.type === "commerce" ? `${a.nom} ouvre ${o.nom}. ${c.idee} Prix : ${c.prix} pièces.` : `${a.nom} a fabriqué ${o.nom}. ${c.idee}`, c.lieu);
 }
 
 // ---------- Lois votées ----------
