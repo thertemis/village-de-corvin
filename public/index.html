@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le village de Corvin</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:*; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Le village de Corvin</h1>
+  <p id="temps" aria-live="off">Chargement du village…</p>
+  <a id="retour" href="../">Tous les villages</a>
+  <div class="cmd">
+    <button id="jouer" class="fort" disabled>Lancer</button>
+    <button id="sauter" disabled>Tour suivant</button>
+    <button id="reglages" aria-expanded="false" aria-controls="options">Réglages</button>
+  </div>
+</header>
+<div id="options" hidden>
+  <fieldset><legend>Consommation</legend>
+    <div id="jauge"></div>
+    <label for="part">Part du forfait pour le village <select id="part"><option value="10">10 %</option><option value="15">15 %</option><option value="25">25 %</option><option value="40">40 %</option></select></label>
+    <label for="modele">Modèle <select id="modele"><option value="sonnet">Sonnet (équilibré)</option><option value="haiku">Haiku (économe)</option><option value="opus">Opus (gourmand)</option></select></label>
+    <label for="moteur">Les habitants pensent avec <select id="moteur"><option value="claude-code">Claude Code (votre abonnement)</option><option value="api">une clé API personnelle (payante)</option></select></label>
+    <form id="f-cle" hidden><label for="cle">Clé API Anthropic <input id="cle" type="password" autocomplete="off" placeholder="sk-ant-…"></label><label for="plafond">Plafond sur 7 jours, en dollars <input id="plafond" type="number" min="0.5" max="500" step="0.5"></label><button class="fort">Utiliser cette clé</button><p class="aide">Chaque pensée sera facturée sur votre compte API. La clé reste sur cet ordinateur.</p></form>
+    <p id="e-moteur" class="aide" role="status"></p>
+  </fieldset>
+  <fieldset><legend>Rythme et films</legend>
+    <label for="rythme">Minutes réelles par heure de village <input id="rythme" type="number" min="1" max="60" step="1"></label>
+    <p id="aide-rythme" class="aide"></p>
+    <label for="autofilm"><input type="checkbox" id="autofilm"> Jouer les films de Corvin dès qu'ils sont prêts</label>
+    <label for="voix"><input type="checkbox" id="voix"> Narration à voix haute</label>
+    <button id="neuf">Fonder un nouveau village</button>
+  </fieldset>
+  <fieldset><legend>Site commun</legend>
+    <form id="f-partage"><label for="p-titre">Nom du village <input id="p-titre" maxlength="80"></label><label for="p-auteur">Votre pseudo (facultatif) <input id="p-auteur" maxlength="40"></label>
+    <p class="aide">Seront publics : le journal, les habitants et leurs pensées, la ville, les chroniques. Vos messages à Corvin, vos réglages et votre clé restent chez vous.</p>
+    <div class="boutons"><button class="fort" id="p-publier">Publier ce village</button><button type="button" id="p-arreter" hidden>Suspendre</button><button type="button" id="p-retirer" hidden>Retirer du site</button></div><p id="p-etat" class="aide" role="status"></p></form>
+  </fieldset>
+</div>
+<dialog id="creation" aria-labelledby="cr-t"><form id="f-creation" method="dialog">
+  <h2 id="cr-t">Fonder un nouveau village</h2>
+  <label for="cr-nb">Habitants <input id="cr-nb" type="number" min="2" max="8" value="4"></label>
+  <label for="cr-pas">Un habitant peut changer d'activité toutes les <select id="cr-pas"><option value="15">15 minutes de village</option><option value="30" selected>30 minutes de village</option><option value="60">heures de village</option></select></label>
+  <label for="cr-rythme">Une heure de village dure <span><input id="cr-rythme" type="number" min="1" max="60" value="10"> minutes réelles</span></label>
+  <p id="cr-bilan" class="aide" role="status"></p>
+  <fieldset><legend>Journaux du matin</legend><div id="cr-flux"></div>
+    <div id="cr-perso"></div>
+    <div class="ajout"><label for="cr-nom">Nom <input id="cr-nom" maxlength="40"></label><label for="cr-url">Adresse du flux RSS <input id="cr-url" type="url" placeholder="https://…"></label><button type="button" id="cr-ajouter">Ajouter</button></div><p id="cr-essai" class="aide" role="status"></p></fieldset>
+  <p id="cr-alerte" class="aide">Le village actuel sera remplacé. Ses fichiers restent dans le dossier « donnees ».</p>
+  <div class="boutons"><button class="fort" id="cr-oui" value="oui">Fonder ce village</button><button id="cr-non" value="non" formnovalidate>Annuler</button></div>
+</form></dialog>
+<p id="avis" role="status" hidden></p>
+<main>
+  <section class="scene" aria-label="Le village">
+    <div class="carte" id="vue"><div id="etiq" aria-hidden="true"></div><div id="bulles"></div><div id="revues" hidden></div>
+      <div class="cadran" aria-hidden="true"><svg viewBox="0 0 100 50"><defs><clipPath id="arc"><path d="M4 48A46 44 0 0 1 96 48Z"/></clipPath></defs><g clip-path="url(#arc)"><rect id="dome" width="100" height="50" fill="#5fb4dc"/><circle id="astre" r="8" cx="50" cy="20" fill="#ffd34d"/><circle id="croissant" r="7" cx="150" cy="20"/></g></svg><b id="cadran-h">07:30</b></div>
+      <button id="sortir" class="fort" hidden></button>
+      <div id="presente" role="status" hidden><p>Maître Corvin met en scène l'heure écoulée</p><h2 id="presente-t"></h2><button id="voir-film" class="fort">Regarder</button> <button id="plus-tard">Plus tard</button></div>
+      <div id="ecran-film" hidden><div id="generique"><p id="carton-h"></p><h2 id="carton"></h2><p>Raconté par Maître Corvin</p></div><p id="legende"></p><button id="couper">Quitter le film</button></div>
+      <div class="cam"><select id="suivre" aria-label="Caméra"></select><button id="gauche" aria-label="Tourner à gauche">↺</button><button id="droite" aria-label="Tourner à droite">↻</button><button id="moins" aria-label="Dézoomer">−</button><button id="plus" aria-label="Zoomer">+</button><button id="ensemble">Ensemble</button><button id="dessus">Dessus</button><button id="plein">Plein écran</button></div>
+      <div id="accueil"><h2 id="acc-t"></h2><p id="acc-p"></p><div class="boutons"><button id="acc-b" class="fort">Lancer la simulation</button><button id="acc-r">Régler ce village</button></div></div>
+      <div id="annonce" role="status"></div></div>
+    <div id="frise" role="group" aria-label="Revoir le passé">
+      <button id="heure-prec">Heure passée</button><button id="avant" aria-label="Moment précédent">⏮</button><button id="lecture">Lire</button><button id="apres" aria-label="Moment suivant">⏭</button>
+      <div class="ligne"><div id="reperes"></div><input type="range" id="curseur" step="0.5" aria-label="Moment de la journée"></div>
+      <b id="f-heure"></b><select id="vitesse" aria-label="Vitesse de lecture"><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option><option value="10">×10</option></select>
+      <button id="j-avant">Jour −</button><button id="j-apres">Jour +</button><button id="direct" class="fort">Direct</button>
+    </div>
+    <div id="cartes"></div>
+  </section>
+  <section class="panneau">
+    <div class="onglets" role="tablist"><button role="tab" id="t-journal" aria-controls="p-journal">Journal</button><button role="tab" id="t-habitants" aria-controls="p-habitants">Habitants</button><button role="tab" id="t-corvin" aria-controls="p-corvin">Corvin</button><button role="tab" id="t-chroniques" aria-controls="p-chroniques">Chroniques</button><button role="tab" id="t-gazette" aria-controls="p-gazette">Gazette</button><button role="tab" id="t-culture" aria-controls="p-culture">Culture</button><button role="tab" id="t-observatoire" aria-controls="p-observatoire">Observatoire</button></div>
+    <div id="p-journal" role="tabpanel" aria-labelledby="t-journal">
+      <div class="filtres"><label for="f-type">Voir<select id="f-type"></select></label>
+      <label for="f-qui">De<select id="f-qui"></select></label><label for="f-vu">Vu par<select id="f-vu"></select></label></div>
+      <div class="fil"><ol id="liste"></ol><p id="vide">Rien ici pour l'instant.</p><button id="ancien" hidden>Voir plus ancien</button></div>
+    </div>
+    <div id="p-habitants" role="tabpanel" aria-labelledby="t-habitants"><div id="choix"></div><div id="fiche" class="fil"></div></div>
+    <div id="p-corvin" role="tabpanel" aria-labelledby="t-corvin">
+      <div id="corvin-tete"></div><details id="pari"><summary>Le pari du jour</summary><div id="paris"></div><form id="f-pari"><label for="x-pari" id="l-pari"></label><input id="x-pari" maxlength="200" placeholder="Un fait que l'on pourra vérifier le soir"><button class="fort">Parier</button></form></details><ol id="chat" aria-live="polite"></ol>
+      <form id="parler"><label for="mot">Votre message à Maître Corvin</label><textarea id="mot" rows="2" maxlength="1000" placeholder="Suggérez, contestez, tempérez…"></textarea><button class="fort" id="envoyer">Envoyer</button></form>
+    </div>
+    <div id="p-chroniques" role="tabpanel" aria-labelledby="t-chroniques"><div id="echelles"><button data-e="h">Heures</button><button data-e="j">Journées</button><button data-e="s">Semaines</button></div><div class="fil"><ol id="chro"></ol></div></div>
+    <div id="p-gazette" role="tabpanel" aria-labelledby="t-gazette"><div class="fil page" id="gazette"></div></div>
+    <div id="p-culture" role="tabpanel" aria-labelledby="t-culture"><div id="rayons" class="rayons"></div><div class="fil page" id="culture"></div></div>
+    <div id="p-observatoire" role="tabpanel" aria-labelledby="t-observatoire"><div class="fil page" id="observatoire"></div></div>
+  </section>
+</main>
+<script src="three.min.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="temps.js"></script><script src="interieurs.js"></script><script src="scene3d.js"></script><script src="pont.js"></script><script src="mind.js"></script><script src="culture.js"></script><script src="labo.js"></script><script src="chroniques.js"></script><script src="pages.js"></script><script src="lecture.js"></script><script src="ui.js"></script>
+</body>
+</html>

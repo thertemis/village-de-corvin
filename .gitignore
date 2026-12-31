@@ -1,0 +1,8 @@
+.env
+.env.*
+donnees/
+config.json
+node_modules/
+sauvegarde*/
+*.bak
+*.log

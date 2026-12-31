@@ -1,0 +1,43 @@
+LE VILLAGE DE CORVIN
+
+1. Il faut Node.js (https://nodejs.org) et Claude Code, déjà connecté à votre compte Claude.
+   Pour vérifier la connexion : ouvrez un terminal et tapez "claude".
+2. Double-cliquez sur "Lancer le village.bat". La page s'ouvre dans votre navigateur.
+3. Laissez la fenêtre noire et la page ouvertes pendant que le village vit.
+
+LA CONSOMMATION
+Par défaut, chaque pensée est un appel à Claude Code, décompté de votre abonnement, sans clé API.
+Le village s'arrête seul à 25 % de votre forfait sur 7 jours, à 80 % de la limite de 5 heures ou à 95 % de la
+limite de la semaine, tous projets confondus. Réglages > Consommation montre où vous en êtes.
+Claude Code est lancé sans aucun outil : les personnages ne peuvent ni lire ni modifier vos fichiers.
+Sans abonnement, Réglages permet d'utiliser votre propre clé API, avec un plafond en dollars. La clé reste
+dans le dossier "donnees" de votre ordinateur, en clair : ne partagez pas ce dossier.
+
+CRÉER UN VILLAGE
+Réglages > nouveau village : nombre d'habitants, fréquence des choix, durée réelle d'une heure de village, journaux lus.
+Plus il y a d'habitants et de choix, plus le village consomme.
+
+LE JOURNAL DU MATIN
+Quelques articles sont tirés au hasard dans des flux RSS français de tous bords. Les habitants les lisent
+et peuvent en tirer des opinions. Ce sont des personnages : leurs avis ne sont pas des faits.
+
+PUBLIER SON VILLAGE (facultatif)
+Réglages > publication envoie votre village sur le site commun, où chacun peut le revoir :
+https://thertemis.github.io/village-de-corvin/
+Sont publics : le nom du village, votre signature, les dialogues, les pensées et les événements.
+Restent chez vous : vos échanges avec Corvin, votre clé, vos flux personnels. Vous pouvez retirer le village à tout moment.
+
+Les parties sont enregistrées dans le dossier "donnees".
+
+METTRE À JOUR
+Fermez la fenêtre noire, remplacez les fichiers par les nouveaux et gardez votre dossier "donnees" :
+votre village continue. Les moments vécus avant la mise à jour ne peuvent pas être rejoués à l'image.
+
+CAMÉRA
+Glisser : tourner autour. Molette : zoomer vers le curseur. Flèches ou ZQSD : se déplacer.
+A et E : pivoter. R et F : monter et descendre. Clic sur un bâtiment : y entrer. Double-clic : s'en approcher.
+Le menu "Caméra libre" permet de suivre un habitant ou de laisser faire le réalisateur automatique.
+
+REVOIR
+La frise sous le village remonte le temps. "Heure passée" rejoue la dernière heure, "Direct" revient au présent.
+Pendant une rediffusion, le village attend et ne consomme rien. L'onglet Chroniques garde les heures, journées et semaines.
