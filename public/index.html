@@ -23,6 +23,10 @@
   <fieldset><legend>Consommation</legend>
     <div id="jauge"></div>
     <label for="part">Part du forfait pour le village <select id="part"><option value="10">10 %</option><option value="15">15 %</option><option value="25">25 %</option><option value="40">40 %</option></select></label>
+    <div id="libre"><p id="l-etat" role="status">Pas d'autre projet en cours ? Le village peut dépasser sa part pendant un temps.</p>
+      <div id="l-choix"><label for="l-heures">Pendant <select id="l-heures"><option value="3">3 heures</option><option value="8" selected>8 heures</option><option value="24">24 heures</option><option value="72">3 jours</option></select></label>
+      <label for="l-plafond">Sans dépasser, tous projets confondus <select id="l-plafond"><option value="60">60 % de la semaine</option><option value="75" selected>75 % de la semaine</option><option value="90">90 % de la semaine</option></select></label></div>
+      <button type="button" id="l-oui">Laisser le champ libre</button></div>
     <label for="modele">Modèle <select id="modele"><option value="sonnet">Sonnet (équilibré)</option><option value="haiku">Haiku (économe)</option><option value="opus">Opus (gourmand)</option></select></label>
     <label for="moteur">Les habitants pensent avec <select id="moteur"><option value="claude-code">Claude Code (votre abonnement)</option><option value="api">une clé API personnelle (payante)</option></select></label>
     <form id="f-cle" hidden><label for="cle">Clé API Anthropic <input id="cle" type="password" autocomplete="off" placeholder="sk-ant-…"></label><label for="plafond">Plafond sur 7 jours, en dollars <input id="plafond" type="number" min="0.5" max="500" step="0.5"></label><button class="fort">Utiliser cette clé</button><p class="aide">Chaque pensée sera facturée sur votre compte API. La clé reste sur cet ordinateur.</p></form>

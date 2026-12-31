@@ -9,6 +9,8 @@ LA CONSOMMATION
 Par défaut, chaque pensée est un appel à Claude Code, décompté de votre abonnement, sans clé API.
 Le village s'arrête seul à 25 % de votre forfait sur 7 jours, à 80 % de la limite de 5 heures ou à 95 % de la
 limite de la semaine, tous projets confondus. Réglages > Consommation montre où vous en êtes.
+Sans autre projet en cours, "Laisser le champ libre" (Réglages) lève la part de 25 % pendant 3 heures à 3 jours, jusqu'au niveau
+de la semaine que vous fixez. Le village revient ensuite seul à 25 %, et cet extra ne lui est pas décompté.
 Claude Code est lancé sans aucun outil : les personnages ne peuvent ni lire ni modifier vos fichiers.
 Sans abonnement, Réglages permet d'utiliser votre propre clé API, avec un plafond en dollars. La clé reste
 dans le dossier "donnees" de votre ordinateur, en clair : ne partagez pas ce dossier.

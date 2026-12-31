@@ -137,7 +137,7 @@ const SEMAINE = 7 * 864e5, DEFAUT = 170, FIN_PROMO = Date.UTC(2027, 0, 4);
 let CONSO = null;
 const conso = () => CONSO ||= { part: 25, l: [], mes: [], base: null, fen: null, ...(lire(path.join(DONNEES, "conso.json")) || {}) };
 function noterConso(cout, info, api) {
-  const C = conso(), t = Date.now(), w = info?.unifiedWindows; C.l.push(api ? [t, cout, 1] : [t, cout]); C.l = C.l.filter(e => t - e[0] < SEMAINE);
+  const C = conso(), t = Date.now(), w = info?.unifiedWindows; C.l.push(api ? [t, cout, 1] : libre() ? [t, cout, 0, 1] : [t, cout]); C.l = C.l.filter(e => t - e[0] < SEMAINE);
   if (w) {
     C.fen = { t, cinq: w.five_hour, sem: w.seven_day }; const s = w.seven_day;
     if (Number.isFinite(s?.utilization)) {
@@ -149,17 +149,20 @@ function noterConso(cout, info, api) {
   }
   try { ecrire(path.join(DONNEES, "conso.json"), C); } catch (e) { console.error("  Consommation non enregistrée :", e.message); }
 }
+// Champ libre : la personne n'a pas d'autre projet. Le village dépasse sa part jusqu'à une heure et un niveau choisis ; ce qu'il dépense alors ne compte pas dans sa part.
+const libre = () => { const q = conso().libre; return q && q.fin > Date.now() ? q : null; };
 function budget() {
   const C = conso(), t = Date.now(), api = parApi(), l = C.l.filter(e => t - e[0] < SEMAINE && !!e[2] === api);
   if (api) { const max = reglages().plafond, use = l.reduce((s, e) => s + e[1], 0); let reprise = null, u = use; if (use >= max) for (const e of l) { u -= e[1]; if (u < max * .95) { reprise = e[0] + SEMAINE; break; } } return { moteur: "api", max, dollars: use, utilise: use / max * 100, reste: Math.max(0, max - use), mesure: true, appels: l.length, eco: use >= max * .7, stop: use >= max ? "plafond" : null, reprise }; }
   const mes = C.mes.filter(m => t - m.t < 2 * SEMAINE && !(t >= FIN_PROMO && m.t < FIN_PROMO));
-  const taille = mes.length ? Math.max(...mes.map(m => m.w)) : DEFAUT, use = l.reduce((s, e) => s + e[1], 0), max = taille * C.part / 100;
+  const taille = mes.length ? Math.max(...mes.map(m => m.w)) : DEFAUT, l25 = l.filter(e => !e[3]), use = l25.reduce((s, e) => s + e[1], 0), plus = l.reduce((s, e) => s + e[1], 0) - use, max = taille * C.part / 100, L = libre();
   const frais = f => f && Number.isFinite(f.utilization) && !(f.resetsAt * 1000 < t) ? f : null, cinq = frais(C.fen?.cinq), sem = frais(C.fen?.sem);
   let stop = null, reprise = null;
-  if (use >= max) { stop = "part"; let u = use; for (const e of l) { u -= e[1]; if (u < max * .95) { reprise = e[0] + SEMAINE; break; } } }
+  if (L) { if (sem?.utilization >= L.plafond) { stop = "libre"; reprise = null; } else if (cinq?.utilization >= .95) { stop = "cinq"; reprise = cinq.resetsAt * 1000; } }
+  else if (use >= max) { stop = "part"; let u = use; for (const e of l25) { u -= e[1]; if (u < max * .95) { reprise = e[0] + SEMAINE; break; } } }
   else if (sem?.utilization >= .95) { stop = "semaine"; reprise = sem.resetsAt * 1000; }
   else if (cinq?.utilization >= .8) { stop = "cinq"; reprise = cinq.resetsAt * 1000; }
-  return { moteur: "claude-code", part: C.part, utilise: use / taille * 100, dollars: use, reste: Math.max(0, max - use), mesure: mes.length > 0, appels: l.length, eco: use >= max * .7, stop, reprise, cinq: cinq?.utilization ?? null, semaine: sem?.utilization ?? null };
+  return { moteur: "claude-code", part: C.part, utilise: use / taille * 100, dollars: use, libre: L, plus: plus / taille * 100, reste: L ? Math.max(0, L.plafond - (sem?.utilization ?? 0)) * taille : Math.max(0, max - use), mesure: mes.length > 0, appels: l.length, eco: L ? sem?.utilization >= L.plafond - .05 : use >= max * .7, stop, reprise, cinq: cinq?.utilization ?? null, semaine: sem?.utilization ?? null };
 }
 
 // ---------- Le journal du matin : flux RSS et Atom ----------
@@ -311,7 +314,7 @@ async function repondre(q, r) {
         catch (e) { return rep(500, { code: e.code || "echec", message: e.message, budget: budget() }); }
       }
       if (u.pathname === "/api/budget") {
-        if (q.method === "POST") { const { part } = await corps(q); if ([10, 15, 25, 40].includes(part)) { conso().part = part; ecrire(path.join(DONNEES, "conso.json"), conso()); } }
+        if (q.method === "POST") { const { part, libre: L } = await corps(q); if (L !== undefined) { const h = +L?.heures, p = +L?.plafond; conso().libre = [3, 8, 24, 72].includes(h) && [60, 75, 90].includes(p) ? { fin: Date.now() + h * 36e5, plafond: p / 100 } : null; ecrire(path.join(DONNEES, "conso.json"), conso()); } if ([10, 15, 25, 40].includes(part)) { conso().part = part; ecrire(path.join(DONNEES, "conso.json"), conso()); } }
         return rep(200, budget());
       }
       if (u.pathname === "/api/journal" && q.method === "POST") { const c = await corps(q); return rep(200, { articles: await tirerJournal(Array.isArray(c.pref) ? c.pref : [], c.flux), sources: FLUX_BASE.map(f => f.nom) }); }
