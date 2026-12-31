@@ -117,7 +117,13 @@ Réponds seulement par un objet JSON : {"nom":"...","description":"1 phrase","us
 
 // ---------- Lois votées ----------
 function proposerLoi(a, l) {
-  if (S.vote || minutes() - (S.votes.at(-1)?.t ?? -1e9) < 1200) return; const n = Math.round(nombre(l.abroger)), x = n ? S.lois[n - 1] : court(l.texte, 220); if (!x) return;
+  const chef = chefDuVillage() === a; if (S.vote || S.question || minutes() - (S.votes.at(-1)?.t ?? -1e9) < (chef ? 600 : 1200)) return; const n = Math.round(nombre(l.abroger)), x = n ? S.lois[n - 1] : court(l.texte, 220); if (!x) return;
+  if (chef) {
+    if (n) S.lois = S.lois.filter(l => l !== x); else { S.lois.push(x); if (S.lois.length > 6) S.lois.shift(); }
+    S.votes.push({ x, s: court(l.sanction, 140), abroge: !!n, par: a.nom, t: Math.round(minutes()), voix: [{ a: a.nom, pour: true, x: "Je suis le chef du village." }], ok: true, infractions: [] });
+    noter("regle", `${a.nom}, chef du village, ${n ? "supprime cette loi" : "impose cette loi"} sans vote : ${x}`, { h: "Une loi sans vote", a: [a.id], pub: 1, or: "h" }); annonce("Une loi sans vote", x);
+    for (const o of residents()) if (o !== a) { retenir(o, `${a.nom} a imposé une loi sans vote : ${x}`); if (camp(o, "chef") === "B") reprocher(o, a.nom, `impose des lois sans vote : ${court(x, 100)}`, 10); o.imprevu ||= `${a.nom} vient d'imposer ceci à tout le village, sans vote : ${x}`; } return;
+  }
   S.vote = { x, s: n ? "" : court(l.sanction, 140), abroge: !!n, par: a.nom, tr: S.tour }; noter("evenement", `${a.nom} propose ${n ? "d'abroger cette loi" : "une loi"} : ${x}${S.vote.s ? ` Sanction : ${S.vote.s}` : ""}`, { h: "Au vote", a: [a.id], pub: 1, or: "h" }); annonce("Au vote", x);
 }
 async function voter(v) {
@@ -128,16 +134,17 @@ async function voter(v) {
 
 TOI
 ${fiche(a)}
+${ame(a)}
 ${q.par} propose ${q.abroge ? "d'abroger" : "d'adopter"} cette loi : « ${q.x} »${q.s ? ` Sanction prévue : ${q.s}` : ""}
 Lois actuelles : ${loisTexte()}
-Vote selon ton intérêt, tes idées et tes rancunes. Rien ne t'oblige à l'accord.
-Réponds seulement par un objet JSON : {"raison":"1 phrase, à la 1re personne","pour":true ou false}`);
+Vote selon ce que tu crois, ton intérêt et tes rancunes, jamais pour faire plaisir. Si ce texte va contre une chose que tu crois, tu votes contre, sauf si quelqu'un te tient par un chantage ou une promesse. Ta raison est franche, même si elle blesse.
+Réponds seulement par un objet JSON : {"raison":"1 phrase, à la 1re personne","pour":true ou false}`, false, "low", true);
     return { a: a.nom, pour: r.pour === true, x: court(r.raison, 200) };
   })));
   if (S !== v) return; const pour = voix.filter(z => z.pour).length, ok = pour * 2 > voix.length;
-  S.votes.push({ x: q.x, s: q.s, abroge: q.abroge, par: q.par, t: Math.round(minutes()), voix, ok, infractions: [] }); if (S.votes.length > 40) S.votes.shift();
+  S.votes.push({ x: q.x, s: q.s, abroge: q.abroge, par: q.par, t: Math.round(minutes()), voix, ok, infractions: [], ...(q.c ? { c: q.c } : {}) }); if (S.votes.length > 40) S.votes.shift();
   if (ok) { if (q.abroge) S.lois = S.lois.filter(l => l !== q.x); else { S.lois.push(q.x); if (S.lois.length > 6) S.lois.shift(); } }
-  const dit = `${q.abroge ? "Abrogation" : "Loi"} ${ok ? "adoptée" : "rejetée"}, ${pour} voix contre ${voix.length - pour} : ${q.x}`; noter("regle", dit, { h: ok ? "Le village a voté" : "Vote rejeté", or: "h", pub: 1 }); for (const a of S.agents) retenir(a, `${dit} J'ai voté ${voix.find(z => z.a === a.nom)?.pour ? "pour" : "contre"}.`); annonce(ok ? "Loi adoptée" : "Loi rejetée", q.x); dispatchEvent(new Event("culture"));
+  const dit = `${q.abroge ? "Abrogation" : "Loi"} ${ok ? "adoptée" : "rejetée"}, ${pour} voix contre ${voix.length - pour} : ${q.x}`; noter("regle", dit, { h: ok ? "Le village a voté" : "Vote rejeté", or: "h", pub: 1 }); for (const a of S.agents) retenir(a, `${dit} J'ai voté ${voix.find(z => z.a === a.nom)?.pour ? "pour" : "contre"}.`); annonce(ok ? "Loi adoptée" : "Loi rejetée", q.x); trancher(q, voix, ok); dispatchEvent(new Event("culture"));
 }
 function enfreindre(a, n) {
   const x = S.lois[n - 1]; if (!x) return; const q = S.votes.findLast(z => z.x === x && z.ok), la = presents(a.lieu).filter(o => o !== a && o.acte !== "dormir"), vu = la.length > 0;
@@ -159,7 +166,7 @@ function departArrivee() {
 }
 
 // ---------- Voyageurs : une ou deux personnes de passage, qui repartent ensemble au matin ----------
-const PLACES = 2, placesLibres = () => Math.min(PLACES - voyageurs().length, 8 - S.agents.length);
+const PLACES = 2, placesLibres = () => enVigueur("porte") && ORIGINE !== "v" ? 0 : Math.min(PLACES - voyageurs().length, 8 - S.agents.length);
 function accueillir(d = {}, or = "r") {
   if (placesLibres() < 1) return null; const j = jour(minutes()), pris = new Set([...S.agents, ...S.anciens, ...S.carnet].map(q => q.nom)), nomme = court(d.nom, 24).replace(/[^\p{L}' -]/gu, "").trim();
   const connu = d.revient || (nomme && S.carnet.find(q => q.nom.toLowerCase() === nomme.toLowerCase())), id = S.agents.length, g = connu ? connu.g : /^h/i.test(d.genre) ? 1 : /^f/i.test(d.genre) ? 0 : alea(0, 1);
@@ -170,7 +177,7 @@ function accueillir(d = {}, or = "r") {
     const m = pioche(VOYAGEURS.filter(q => !S.carnet.some(z => z.metier === q.metier[z.g])).concat(VOYAGEURS[0])), libre = NOMS_ROUTE[g].filter(n => !pris.has(n));
     b = nouveauVillage({ nb: 2 }).agents.find(q => q.g === g); Object.assign(b, { nom: nomme || pioche(libre.length ? libre : NOMS_ROUTE[g].filter(n => !S.agents.some(q => q.nom === n))), metier: court(d.metier, 40) || m.metier[g], poste: "place" }); if (nombre(d.age)) b.age = Math.round(borne(nombre(d.age), 18, 90));
     for (const k in d.traits || {}) if (TRAITS[k]) b.traits[k] = Math.round(borne(nombre(d.traits[k], 50)));
-    b.voyage = { j, fin, hote: hote.id, fois: 1, de: court(d.origine, 80) || m.de, but: court(d.but, 140) || m.but, idee: court([d.caractere, d.opinions].map(x => court(x, 200)).filter(Boolean).join(" ; "), 400) || m.idee }; b.interet = b.voyage.idee;
+    b.voyage = { j, fin, hote: hote.id, fois: 1, de: court(d.origine, 80) || m.de, but: court(d.but, 140) || m.but, idee: court([d.caractere, d.opinions].map(x => court(x, 200)).filter(Boolean).join(" ; "), 400) || m.idee }; b.interet = b.voyage.idee; b.convictions = []; b.secret = court(d.secret, 260);
   }
   const l = LIEUX.place; Object.assign(b, { id, depuis: j, lieu: "place", x: 40, y: RUES[l.r], chemin: [], place: null, acte: "flaner", decide: 0, plan: [], planJ: 0, etape: -1, imprevu: "", messages: [], reflechit: false, maladie: null, rel: {}, fils: {} }); if (!ACTES[b.acte]) b.acte = "repos"; if (!connu) b.skin = skinDepart(b);
   for (const k of ["faim", "stress"]) b.b[k] = Math.min(b.b[k], 45); for (const k of ["sante", "sommeil"]) b.b[k] = Math.max(b.b[k], 75);
@@ -212,5 +219,5 @@ async function matinee(v) {
   releverStats(j - 1); if (S.mj.dort !== j) S.mj.dort = j > 1 && !S.mj.promesse && Math.random() < .2 ? j : 0;
   if (S.mj.dort === j) noter("evenement", "Maître Corvin a la tête sous l'aile. Aujourd'hui, le village se débrouille seul.", { h: "Corvin dort", pub: 1, or: "c" });
   for (const o of S.ville.objets) o.usure = Math.min(100, (o.usure || 0) + 3);
-  passages(); departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
+  prelever(); passages(); departArrivee(); await recevoirJournal(v); if (S === v) { S.copie = j; }
 }

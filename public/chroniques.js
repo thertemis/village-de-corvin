@@ -22,20 +22,22 @@ async function chroniqueHeure(v, deb) {
 
 Une heure vient de s'écouler au village (jour ${jour(deb)}, de ${horloge(deb)} à ${horloge(deb + 60)}). Tu en fais une chronique, puis un petit film que le spectateur pourra revoir : tu choisis les moments, la caméra, les effets et ta narration.
 
-CE QUI S'EST PASSÉ (minute de l'heure entre crochets)
-${l.map(e => `[${m(e)}] ${e.a.map(i => nomA(i, e.t)).join(" et ")}${e.l ? ` (${nomLieu(e.l)} = ${e.l})` : ""} ${e.h && e.k !== "pensee" ? e.h + " : " : ""}${e.k === "pensee" ? "pense : " : ""}${e.x}${e.d ? "\n   " + e.d.map(q => `${nomA(q.a, e.t)} : ${q.x}`).join("\n   ") : ""}`).join("\n")}
+CE QUI S'EST PASSÉ, MOMENT PAR MOMENT (numéro du moment, puis minute de l'heure)
+${l.map((e, i) => `n° ${i + 1} [minute ${m(e)}] ${e.a.map(i => nomA(i, e.t)).join(" et ")}${e.l ? ` (${nomLieu(e.l)} = ${e.l})` : ""} ${e.h && e.k !== "pensee" ? e.h + " : " : ""}${e.k === "pensee" ? "pense : " : ""}${e.x}${e.d ? "\n   " + e.d.map(q => `${nomA(q.a, e.t)} : ${court(q.x, 220)}`).join("\n   ") : ""}`).join("\n")}
 
 Chronique précédente : ${S.chroniques.h.at(-1)?.x || "aucune"}
 Fil d'intrigue : ${S.mj.intrigue || "aucun"}
 
-Le film : 4 à 7 plans, dans l'ordre du temps. Chaque plan montre ce qui se passe vraiment à cette minute. Commence large, serre sur l'émotion, garde l'effet fort pour un seul moment. Les conversations se jouent d'elles-mêmes, réplique par réplique, à leur minute : donne seulement un plan d'introduction à chacune, sur son lieu, sans raconter ce qui va s'y dire.
+Le film : 4 à 7 plans, dans l'ordre du temps. Chaque plan montre un moment de la liste, désigné par son numéro. N'ajoute aucun fait, aucune personne ni aucune réaction qui n'y figure pas. Commence large, serre sur l'émotion, garde l'effet fort pour un seul moment. Les conversations se jouent d'elles-mêmes, réplique par réplique, à leur minute : donne seulement un plan d'introduction à chacune, sur son lieu, sans raconter ce qui va s'y dire.
 Réponds seulement par un objet JSON :
-{"titre":"6 mots max","resume":"2 à 3 phrases factuelles et vivantes, au passé","montrer":true si l'heure mérite vraiment d'être mise en scène,"plans":[{"minute":0 à 58,"duree":2 à 14,"cible":"prénom, id de lieu, ou village","cadrage":"${Object.keys(CADRAGES).join("|")}","effet":"${EFFETS.join("|")}","narration":"ta voix de conteur, 25 mots max, ou vide"}]}
+{"titre":"6 mots max","resume":"2 à 3 phrases factuelles et vivantes, au passé","montrer":true si l'heure mérite vraiment d'être mise en scène,"plans":[{"moment":numéro du moment montré,"duree":2 à 14,"cible":"prénom, id de lieu, ou village","cadrage":"${Object.keys(CADRAGES).join("|")}","effet":"${EFFETS.join("|")}","narration":"ta voix de conteur, 25 mots max, ou vide"}]}
 Ids de lieux : ${Object.keys(LIEUX).join(", ")}, ${S.ville.objets.map(o => o.ou).filter(o => EMPLACEMENTS[o]).join(", ")}`;
-  const r = await demander(p); if (S !== v) return;
+  const r = await demander(p, false, "low", true); if (S !== v) return;
   const plans = (Array.isArray(r.plans) ? r.plans : []).slice(0, 9).map(q => {
-    const a = S.agents.find(o => o.nom === q?.cible), cible = a ? a.id : LIEUX[q?.cible] || EMPLACEMENTS[q?.cible] ? q.cible : "village", m = borne(nombre(q?.minute), 0, 58);
-    return { m, d: borne(nombre(q?.duree, 5), 1.5, Math.min(15, 60 - m)), cible, cadrage: CADRAGES[q?.cadrage] ? q.cadrage : "moyen", effet: EFFETS.includes(q?.effet) ? q.effet : "aucun", n: court(q?.narration, 240) };
+    // La minute et la cible viennent du moment choisi : le modèle ne peut pas filmer quelqu'un d'absent.
+    const e = l[Math.round(nombre(q?.moment)) - 1]; if (e) { q.minute = m(e); const o = S.agents.find(o => o.nom === q.cible); if ((o && e.a.length && !e.a.includes(o.id)) || (!o && !LIEUX[q.cible] && !EMPLACEMENTS[q.cible] && q.cible !== "village")) q.cible = e.a.length ? nomA(e.a[0], e.t) : e.l || "village"; }
+    const a = S.agents.find(o => o.nom === q?.cible), cible = a ? a.id : LIEUX[q?.cible] || EMPLACEMENTS[q?.cible] ? q.cible : "village", mi = borne(nombre(q?.minute), 0, 58);
+    return { m: mi, d: borne(nombre(q?.duree, 5), 1.5, Math.min(15, 60 - mi)), cible, cadrage: CADRAGES[q?.cadrage] ? q.cadrage : "moyen", effet: EFFETS.includes(q?.effet) ? q.effet : "aucun", n: court(q?.narration, 240) };
   }).sort((a, b) => a.m - b.m);
   const c = { t: deb, h: court(r.titre, 80) || "Une heure au village", x: court(r.resume, 700), plans }; S.chroniques.h.push(c); if (S.chroniques.h.length > 240) S.chroniques.h.shift();
   dispatchEvent(new CustomEvent("chronique", { detail: { c, montrer: r.montrer === true && plans.length > 1 } }));

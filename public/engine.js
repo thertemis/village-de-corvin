@@ -21,7 +21,11 @@ function completer(s) {
   s.mj.plumes ??= 12; s.mj.dort ||= 0; s.mj.faveurs ||= 0; s.mj.dernier ??= -99; s.mj.question ||= "";
   const libres = melange(INTERETS.filter(x => !s.agents.some(a => a.interet === x)));
   for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; a.vif ||= 0; a.occ ||= []; a.rdv ||= null; a.projet ||= null; a.cible ??= null; a.garde ||= 0; }
+<<<<<<< HEAD
   return s;
+=======
+  armer(s); return s;
+>>>>>>> main
 }
 const jourDe = s => Math.floor(s.base / 1440) + 1;
 const dire_ = v => MOTS[v] || v;
@@ -66,7 +70,7 @@ const jour = m => Math.floor(m / 1440) + 1;
 const heure = () => (minutes() / 60) % 24;
 const nuit = () => heure() >= 22 || heure() < 6.5;
 function ouvert(id) {
-  if (S.ferme[id] >= S.tour) return false;
+  if (S.ferme[id] >= S.tour || interdit(id)) return false;
   const o = LIEUX[id].h; if (!o) return true;
   const h = heure(); return (h >= o[0] && h < o[1]) || h + 24 < o[1];
 }

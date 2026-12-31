@@ -155,6 +155,7 @@ function fiche_() {
   ${a.reve_ ? `<h3>Rêve de la nuit</h3><p><i>${esc(a.reve_)}</i></p>` : ""}
   ${a.plan.length && a.planJ === jour(minutes()) ? `<h3>Programme du jour</h3><ul class="prog">${a.plan.map((p, i) => `<li class="${i === a.etape ? "ici" : i < a.etape ? "fait" : ""}"><b>${horloge(p.t)}</b> ${esc(p.quoi || ACTES[p.k]?.nom)}</li>`).join("")}</ul>` : ""}
   <h3>Tenue : ${esc(a.tenue)}</h3><div class="tenue">${im ? `<img src="${im.pied}" alt="${esc(a.nom)} en pied" width="150" height="190">` : ""}<div><p>${esc(descTenue(K))}</p><p class="pal">${[...new Set(COULEURS.filter(k => (k !== "couleur2" || K.motif !== "uni" || K.haut === "salopette") && (k !== "couleurChapeau" || K.chapeau !== "aucun") && (k !== "couleurAccessoire" || K.accessoire !== "aucun") && (k !== "couleurBas" || !["robe", "salopette"].includes(K.haut))).map(k => K[k]))].map(c => `<i style="background:${esc(c)}"></i>`).join("")}</p>${a.style ? `<p>${esc(a.style)}</p>` : ""}</div></div>
+  ${a.convictions?.length ? `<h3>Ce en quoi ${a.g ? "il" : "elle"} croit</h3><ul>${li(a.convictions.map(q => idee(q)[0] + "."))}</ul>${a.vecu ? `<p class="dit">${esc(a.vecu)}</p>` : ""}` : ""}${a.griefs?.length ? `<h3>N'a pas pardonné</h3><ul>${li(a.griefs.slice().reverse().map(q => `${q.de} : ${q.x}`))}</ul>` : ""}${a.secret ? `<details><summary>Son secret</summary><p>${esc(a.nom)} ${esc(secretDe(a))}.${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? ` Le sait : ${esc(S.agents.filter(o => o.connus.some(k => k.de === a.nom)).map(o => o.nom).join(", "))}.` : ""}</p></details>` : ""}
   <h3>Besoins</h3>${Object.keys(BESOINS).map(k => barre(BESOINS[k].nom, a.b[k], "", BESOINS[k].inv)).join("")}
   <h3>Priorités</h3>${a.priorites.length ? `<ol>${li(a.priorites)}</ol>` : "<p>Pas encore définies.</p>"}${a.strategie ? `<p><b>Stratégie :</b> ${esc(a.strategie)}</p>` : ""}
   <h3>Liens</h3>${S.agents.filter(o => o !== a).map(o => `<div class="jauge" style="grid-template-columns:80px minmax(0,1fr) 130px"><span>${esc(o.nom)}</span><i><b style="width:${(a.rel[o.id] + 100) / 2}%;background:${TEINTES[o.id]}"></b></i><span>${lien(a.rel[o.id])}</span></div>`).join("")}
@@ -388,6 +389,19 @@ let moteur = null; function vueMoteur(m) { moteur = m; $("moteur").value = m.mot
 $("moteur").onchange = async e => { $("e-moteur").textContent = ""; if (e.target.value === "api") { $("f-cle").hidden = false; $("e-moteur").textContent = "Rien ne change tant que vous n'avez pas validé une clé."; return; } try { vueMoteur(await Pont.appel("moteur", "POST", { moteur: "claude-code" })); $("e-moteur").textContent = "Les habitants pensent avec Claude Code."; } catch { avis(FATALES.serveur); } };
 $("f-cle").onsubmit = async e => { e.preventDefault(); const cle = $("cle").value.trim(); if (!cle && !moteur?.cle) return $("e-moteur").textContent = "Collez d'abord votre clé."; try { vueMoteur(await Pont.appel("moteur", "POST", { moteur: "api", plafond: +$("plafond").value, ...(cle ? { cle } : {}) })); $("cle").value = ""; $("e-moteur").textContent = "Les habitants pensent avec votre clé API."; } catch (x) { $("e-moteur").textContent = x.code === "cle" ? "Cette clé n'a pas la bonne forme : elle commence par sk-ant-." : FATALES.serveur; } };
 
+function vueAnnexe(a) {
+  Pont.annexe = !!a.actif; if (document.activeElement !== $("a-url")) $("a-url").value = a.url; if (document.activeElement !== $("a-modele")) $("a-modele").value = a.modele; $("a-non").hidden = !a.actif;
+  $("e-annexe").textContent = !a.actif ? "Pas utilisé : Claude fait tout." : `Utilisé. ${a.faits} tâche${a.faits > 1 ? "s" : ""} faite${a.faits > 1 ? "s" : ""} depuis le lancement${a.rates ? `, ${a.rates} reprise${a.rates > 1 ? "s" : ""} par Claude` : ""}.${a.muet ? " Il ne répond pas en ce moment : Claude prend le relais." : ""}`;
+}
+$("f-annexe").onsubmit = async e => {
+  e.preventDefault(); $("a-oui").disabled = true; $("e-annexe").textContent = "Essai en cours. Le premier chargement d'un modèle peut prendre une minute…";
+  try { const a = await Pont.appel("annexe", "POST", { url: $("a-url").value, modele: $("a-modele").value }); vueAnnexe(a); $("e-annexe").textContent = `Le modèle a répondu « ${a.dit} » en ${a.duree} s. Il fait maintenant les tâches annexes.`; }
+  catch (x) { $("e-annexe").textContent = { adresse: "Adresse ou modèle non valable. L'adresse doit être sur cet ordinateur ou votre réseau.", meme_port: "Cette adresse est celle du village lui-même. Donnez le port de votre serveur de modèles.", cle: "Le serveur refuse la clé. Vérifiez STRATA_API dans le fichier .env.", invalid_json: "Le modèle a répondu, mais pas dans le format demandé." }[x.code] || "Le modèle local ne répond pas. Vérifiez qu'il est lancé."; }
+  $("a-oui").disabled = false;
+};
+$("a-non").onclick = async () => { try { vueAnnexe(await Pont.appel("annexe", "POST", { actif: false })); } catch { avis(FATALES.serveur); } };
+$("d-annexe").ontoggle = () => { if ($("d-annexe").open) Pont.appel("annexe").then(vueAnnexe).catch(() => {}); };
+
 // ---------- Site commun ----------
 function vuePartage(p) {
   if (!$("p-titre").value) $("p-titre").value = p.titre || S.nom; $("p-auteur").value ||= p.auteur; $("p-publier").disabled = !p.pret; $("p-publier").textContent = p.actif ? "Envoyer maintenant" : "Publier ce village"; $("p-arreter").hidden = !p.actif; $("p-retirer").hidden = !p.t;
@@ -449,7 +463,7 @@ async function demarrer() {
   try { s = await Pont.appel("etat"); charge = true; if (!(await Pont.appel("sante")).claude) avis(FATALES.introuvable); } catch (e) { if (Pont.lecture) { console.error(e); $("temps").textContent = ""; $("accueil").hidden = true; return avis(e?.code === "absent" ? "Ce village n'est plus en ligne." : "Ce village n'a pas pu être lu. Réessayez dans un instant."); } return avis(FATALES.serveur); }
   S = s?.v === 1 ? completer(s) : nouveauVillage(); ecritJusque = S.tour; if (!S.cles[S.tour]) poserCle(); $("modele").value = Pont.modele = S.modele || "sonnet"; tout();
   if (Pont.lecture) return;
-  Pont.appel("moteur").then(vueMoteur).catch(() => {}); Pont.appel("partage").then(vuePartage).catch(() => {});
+  Pont.appel("moteur").then(vueMoteur).catch(() => {}); Pont.appel("annexe").then(vueAnnexe).catch(() => {}); Pont.appel("partage").then(vuePartage).catch(() => {});
 }
 function ouvrirSansRendu(o) { onglet = ONGLETS.includes(o) ? o : "journal"; for (const k of ONGLETS) { $("p-" + k).hidden = k !== onglet; $("t-" + k).setAttribute("aria-selected", k === onglet); } }
 demarrer();
