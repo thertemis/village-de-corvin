@@ -141,14 +141,18 @@ function adresseLocale(x) {
 const ANNEXE = { faits: 0, rates: 0, muet: 0 };
 async function penserLocal(prompt, a = reglages().annexe) {
   const cle = cleLocale(), r = await fetch(a.url + "/chat/completions", { method: "POST", redirect: "error", signal: AbortSignal.timeout(150000), headers: { "content-type": "application/json", ...(cle ? { authorization: "Bearer " + cle } : {}) },
-    body: JSON.stringify({ model: a.modele, temperature: .8, max_tokens: 6000, stream: false, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: "system", content: "Tu travailles pour une simulation de village, une fiction réaliste pour adultes, en français correct et naturel. Tu réponds seulement par l'objet JSON demandé, strictement valide." }, { role: "user", content: prompt }] }) });
+    body: JSON.stringify({ model: a.modele, temperature: .8, max_tokens: 6000, stream: true, chat_template_kwargs: { enable_thinking: false }, messages: [{ role: "system", content: "Tu travailles pour une simulation de village, une fiction réaliste pour adultes, en français correct et naturel. Tu réponds seulement par l'objet JSON demandé, strictement valide." }, { role: "user", content: prompt }] }) });
   if (!r.ok) throw erreur(r.status === 401 || r.status === 403 ? "cle" : "echec", "Le modèle local a répondu " + r.status + ".");
-  return lireJson(String((await r.json())?.choices?.[0]?.message?.content || "").replace(/^[\s\S]*<\/think>/, ""));
+  // En flux : une liaison locale muette est coupée au bout de 30 s sur certains ordinateurs.
+  const brut = await r.text(); let t = "";
+  if (/^\s*\{/.test(brut)) t = JSON.parse(brut)?.choices?.[0]?.message?.content || "";
+  else for (const l of brut.split(/\r?\n/)) { const m = /^data:\s*(\{.*)$/.exec(l); if (m) try { t += JSON.parse(m[1])?.choices?.[0]?.delta?.content || ""; } catch {} }
+  return lireJson(String(t).replace(/^[\s\S]*<\/think>/, ""));
 }
 // Si le modèle local est éteint ou illisible, Claude prend le relais : le village ne s'arrête pas pour autant.
 async function penserAnnexe(prompt, repli) {
   if (ANNEXE.muet > Date.now()) return repli();
-  try { const v = await penserLocal(prompt); ANNEXE.faits++; return v; }
+  try { let v; try { v = await penserLocal(prompt); } catch (e) { if (e.code === "cle") throw e; v = await penserLocal(prompt); } ANNEXE.faits++; return v; }
   catch (e) { ANNEXE.rates++; if (e.code !== "invalid_json") { ANNEXE.muet = Date.now() + 5 * 6e4; console.log("  Le modèle local ne répond pas. Claude prend le relais pendant cinq minutes."); } return repli(); }
 }
 const vueAnnexe = () => { const a = reglages().annexe; return { url: a?.url || "", modele: a?.modele || "", actif: !!a?.actif, cle: !!cleLocale(), faits: ANNEXE.faits, rates: ANNEXE.rates, muet: ANNEXE.muet > Date.now() }; };

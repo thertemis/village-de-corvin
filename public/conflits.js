@@ -35,7 +35,7 @@ function diviser(s) {
 }
 function armer(s) {
   s.question ||= null; s.questionJ ||= 0; diviser(s); incarner(s); const pris = melange(SECRETS.filter(x => !s.agents.some(a => a.secret === x)));
-  for (const a of s.agents) { a.convictions ||= []; a.griefs ||= []; a.connus ||= []; a.coupJ ||= 0; a.vecu ||= ""; a.secret ??= a.voyage ? "" : pris.pop() || ""; }
+  for (const a of s.agents) { a.convictions ||= []; a.griefs ||= []; a.connus ||= []; a.coupJ ||= 0; a.vecu ||= ""; a.secret ??= a.voyage ? "" : pris.splice(Math.max(0, pris.findIndex(x => !(/promoteur/.test(x) && camp(a, "terre") === "A"))), 1)[0] || ""; }
 }
 const idee = q => q.x ? [q.x, q.non] : CLIVAGES[q.c][q.s];
 const camp = (a, c) => a.convictions?.find(q => q.c === c)?.s || "";
@@ -43,7 +43,7 @@ const convictionsDe = a => a.convictions?.length ? a.convictions.map(q => { cons
 // Ce que le maître du jeu ou le spectateur ajoute au passé et aux idées de quelqu'un.
 function fonder(a, x) {
   const f = (t, n) => court(t, n).replace(/[.\s]+$/, ""), s = f(x.secret, 260), c = f(x.conviction, 260), v = f(x.vecu, 300); if (s) a.secret = s.replace(/^(il|elle)\s+/i, ""); if (v) a.vecu = v + ".";
-  if (c) { a.convictions = [{ x: c, non: f(x.colere, 200) }, ...a.convictions].slice(0, 4); a.imprevu ||= `une chose te tient à cœur, et tu veux que les autres l'entendent : ${c}`; } return !!(s || c || v);
+  if (c && !a.convictions.some(q => idee(q)[0].slice(0, 40).toLowerCase() === c.slice(0, 40).toLowerCase())) { a.convictions = [{ x: c, non: f(x.colere, 200) }, ...a.convictions].slice(0, 4); a.imprevu ||= `une chose te tient à cœur, et tu veux que les autres l'entendent : ${c}`; } return !!(s || c || v);
 }
 const opposes = (a, o) => (a.convictions || []).filter(q => q.c && camp(o, q.c) && camp(o, q.c) !== q.s).map(q => q.c);
 const griefsDe = (a, o) => (a.griefs || []).filter(q => !o || q.de === o.nom).slice(-4);
@@ -55,7 +55,7 @@ function reprocher(a, nom, x, p = 10) {
 const ame = a => `${interieur(a)}
 CE QUE TU CROIS
 ${convictionsDe(a)}${a.vecu ? `\nCe qui t'est arrivé : ${a.vecu}` : ""}
-${a.secret ? `TON SECRET, que personne ici ne connaît sauf indication contraire : tu ${tuSecret(a)}.` : ""}${a.connus?.length ? `\nCE QUE TU AS DÉCOUVERT : ${a.connus.map(q => `${q.de} ${q.x}`).join(" ; ")}.` : ""}
+${a.secret ? `TON SECRET : tu ${tuSecret(a)}. ${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? `Le savent déjà : ${S.agents.filter(o => o.connus?.some(k => k.de === a.nom)).map(o => o.nom).join(", ")}.` : "Personne ici ne le sait. Si cela se savait, tu perdrais ta place, ton logement et le peu de respect qu'on te porte."}` : ""}${a.connus?.length ? `\nCE QUE TU AS DÉCOUVERT : ${a.connus.map(q => `${q.de} ${q.x}`).join(" ; ")}.` : ""}
 CE QUE TU N'AS PAS PARDONNÉ : ${griefsDe(a).map(q => `${q.de} : ${q.x}`).join(" ; ") || "rien pour l'instant"}.`;
 // La même chose vue par le narrateur ou par Corvin.
 const dessous = (a, tout) => `${interieurVu(a)} Convictions : ${a.convictions?.length ? a.convictions.map(q => idee(q)[0]).join(" ; ") : "aucune"}. N'a pas pardonné : ${griefsDe(a).map(q => `${q.de} (${q.x})`).join(" ; ") || "rien"}.${tout && a.secret ? ` Secret : ${a.nom} ${secretDe(a)}${S.agents.some(o => o.connus?.some(k => k.de === a.nom)) ? `, et ${S.agents.filter(o => o.connus?.some(k => k.de === a.nom)).map(o => o.nom).join(" et ")} le sait` : ", et personne ne le sait"}.` : ""}`;
@@ -65,8 +65,9 @@ const loiChef = q => q.c === "chef" ? `Le village a un chef, ${q.par} : ses lois
 const enVigueur = c => S.lois.find(l => c === "chef" ? l.startsWith("Le village a un chef") : l === CLIVAGES[c].loi) || "";
 const chefDuVillage = () => S.agents.find(a => enVigueur("chef").startsWith(`Le village a un chef, ${a.nom} `));
 function questionTexte() { const q = S.question; return q ? `« ${q.x}${/[.!?]$/.test(q.x) ? "" : "."} » Le vote a lieu aujourd'hui à 19 heures 30, après un débat public à 19 heures sur la place. Le texte ne peut plus être modifié : c'est oui ou non. Porté par ${q.par}.` : ""; }
+function eventer(a, noms) { for (const o of S.agents) if (o !== a && noms.includes(o.nom) && !o.connus.some(k => k.de === a.nom)) { o.connus.push({ de: a.nom, x: secretDe(a), t: Math.round(minutes()) }); etablir(`${a.nom} ${secretDe(a)}.`, [o.nom, a.nom]); } }
 function ouvrirQuestion() {
-  const j = jour(minutes()), h = heure(), l = residents(); if (S.question || S.vote || S.animation === 0 || S.questionJ && j - S.questionJ < 2 || h < 9 || h > 15 || l.length < 2 || eco()) return;
+  const j = jour(minutes()), h = heure(), l = residents(); if (S.question || S.vote || S.animation === 0 || S.questionJ && j - S.questionJ < 2 || h < 14 || h > 16 || l.length < 2 || eco()) return;
   const divise = c => l.some(a => camp(a, c) === "A") && l.some(a => camp(a, c) === "B"), tous = Object.keys(CLIVAGES).filter(c => CLIVAGES[c].loi && divise(c) && !(c === "terre" && S.ferme.pre > 1e8)), vus = S.votes.map(v => v.c).filter(Boolean);
   const c = melange(tous.filter(c => !vus.includes(c)))[0] || melange(tous.filter(c => c !== vus.at(-1)))[0] || tous[0]; if (!c) return;
   // Une loi déjà en vigueur revient au vote, portée par ceux qu'elle blesse.
@@ -104,7 +105,8 @@ function prelever() {
   if (enVigueur("argent")) { const l = residents(), riches = l.filter(a => a.argent > 60), pauvres = l.filter(a => a.argent <= 60).sort((x, y) => x.argent - y.argent).slice(0, 2); if (riches.length && pauvres.length) { for (const a of riches) a.argent -= 10; for (const a of pauvres) a.argent += Math.floor(riches.length * 10 / pauvres.length); noter("evenement", `Comme la loi l'impose, ${riches.map(a => a.nom).join(" et ")} ${riches.length > 1 ? "versent" : "verse"} 10 pièces, qui vont à ${pauvres.map(a => a.nom).join(" et ")}.`, { h: "Le prélèvement du matin", a: [...riches, ...pauvres].map(a => a.id), pub: 1, or: "r" }); for (const a of riches) if (camp(a, "argent") === "A") { const p = S.votes.findLast(v => v.c === "argent" && v.ok); if (p) reprocher(a, p.par, "te fait prendre 10 pièces chaque matin", 5); } } }
 }
 const interdit = l => heure() >= 20 && l !== "hopital" && !/^maison/.test(l) && !DEHORS.includes(l) && !!enVigueur("ordre");
-const etatPolitique = () => [S.question && `VOTE DE CE SOIR : ${questionTexte()}`, chefDuVillage() && `${chefDuVillage().nom} est le chef du village et peut imposer une loi seul.`, enVigueur("verite") && `Comptes affichés sur la place : ${residents().map(a => `${a.nom} ${Math.round(a.argent)} pièces`).join(", ")}.`].filter(Boolean).map(x => "\n- " + x).join("");
+const position = a => a && S.question ? S.question.cible === a.nom ? " C'est toi que l'on veut chasser." : camp(a, S.question.c) ? ` D'après ce que tu crois, tu es ${camp(a, S.question.c) === S.question.cote ? "POUR" : "CONTRE"}.` : " Tu n'as pas encore choisi." : "";
+const etatPolitique = a => [S.question && `VOTE DE CE SOIR : ${questionTexte()}${position(a)}`, chefDuVillage() && `${chefDuVillage().nom} est le chef du village et peut imposer une loi seul.`, enVigueur("verite") && `Comptes affichés sur la place : ${residents().map(a => `${a.nom} ${Math.round(a.argent)} pièces`).join(", ")}.`].filter(Boolean).map(x => "\n- " + x).join("");
 
 // ---------- Coups : ce qu'on fait quand la parole ne suffit plus ----------
 const COUPS = { menacer: "menacer quelqu'un", frapper: "aller frapper quelqu'un", incendier: "mettre le feu à son lieu de travail", accuser: "demander au village de voter son bannissement ce soir",  fouiller: "chercher en cachette le secret de quelqu'un", reveler: "dire à tout le village un secret que tu as découvert", chantage: "exiger quelque chose contre ton silence, si tu connais son secret", voler: "prendre des pièces à quelqu'un sans se faire voir", saboter: "abîmer son travail, son projet ou ce qu'il a construit", rumeur: "faire courir une histoire, vraie ou fausse", boycott: "refuser publiquement de lui acheter, de le servir ou de l'aider", greve: "fermer ton lieu de travail pour faire céder les autres", tract: "afficher un texte qui accuse ou qui appelle à désobéir" };

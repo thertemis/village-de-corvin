@@ -9,7 +9,7 @@ const cadre = () => `LE CADRE, vrai pour tout le monde
 - Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire. La seule monnaie est la pièce.
 - Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un moment précis. Les jours n'ont pas de date ni de nom, seulement un numéro : on dit « ce soir », « demain à 10 heures » ou « jour 3 ».
 - Tout est à quelques minutes à pied. On peut s'écrire par téléphone.
-- La vie y est réaliste, donc parfois dure : charges à payer chaque matin, salaires inégaux, solitude, rancunes, désir, peur. Ni police ni juge sur place : le village se débrouille avec ce que chacun fait.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
+- La vie y est réaliste, donc parfois dure : solitude, argent, rancunes, désir, peur. Ni police ni juge sur place : le village se débrouille avec ce que chacun fait.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
 const CLAIR = "LANGUE : français courant d'aujourd'hui, correct et simple. Des phrases complètes, comprises à la première lecture par quelqu'un qui n'a rien suivi. On dit les choses concrètement : qui, quoi, où, pourquoi. Pas de métaphore, de proverbe, de sous-entendu, de formule à double sens ni de phrase de roman. Sans tirets longs. Si la personne parle mal, elle parle mal : familier, sec ou grossier, mais compréhensible.";
 
 // ---------- Portrait en mots, sans chiffres à interpréter ----------
@@ -124,8 +124,8 @@ function garderEcrit(z, lecteurs) {
 // ---------- Rendez-vous : ce qui est convenu a vraiment lieu ----------
 function fixerRdv(r, g, aff) {
   const qui = g.filter(a => (Array.isArray(r?.qui) ? r.qui : []).includes(a.nom)), quoi = court(r?.quoi, 140); if (!quoi || qui.length < 2 || !LIEUX[r.lieu]) return;
-  let t = minuteDe(r.heure); if (t == null || t < minutes() + S.pas) t = S.base + S.pas; const h = LIEUX[r.lieu].h, hh = t / 60 % 24; if (h && !(hh >= h[0] && hh < h[1]) && !(hh + 24 < h[1])) return;
-  for (const a of qui) { a.rdv = { t, l: r.lieu, quoi, avec: qui.filter(o => o !== a).map(o => o.nom), aff: aff?.id || "" }; a.engagements.push({ t: Math.round(minutes()), x: `${quoi}, ${horloge(t)}, ${nomLieu(r.lieu)} (avec ${a.rdv.avec.join(" et ")})` }); if (a.engagements.length > 4) a.engagements.shift(); }
+  const J = jour(minutes()), dit = String(r.jour ?? ""), k = /demain/i.test(dit) ? J + 1 : +/\d+/.exec(dit)?.[0] || J; let t = minuteDe(r.heure); if (t != null && k > J && k <= J + 3) t += (k - J) * 1440; if (t == null || t < minutes() + S.pas) t = S.base + S.pas; const h = LIEUX[r.lieu].h, hh = t / 60 % 24; if (h && !(hh >= h[0] && hh < h[1]) && !(hh + 24 < h[1])) return;
+  for (const a of qui) { a.rdv = { t, l: r.lieu, quoi, avec: qui.filter(o => o !== a).map(o => o.nom), aff: aff?.id || "" }; a.engagements.push({ t: Math.round(minutes()), x: `${quoi}, ${jour(t) > J ? `jour ${jour(t)}, ` : ""}${horloge(t)}, ${nomLieu(r.lieu)} (avec ${a.rdv.avec.join(" et ")})` }); if (a.engagements.length > 4) a.engagements.shift(); }
 }
 // Vrai si le rendez-vous occupe l'habitant ce tour-ci.
 function tenirRdv(a) {

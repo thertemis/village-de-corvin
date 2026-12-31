@@ -38,14 +38,27 @@ const POLITIQUES = {
   libertaire: ["Libertaire", "Ni État, ni patron, ni curé. Tu ne votes pas, tu désobéis"],
   degoute: ["Dégoûté de la politique", "Tous les mêmes. Tu ne votes plus, et ceux qui y croient encore te font pitié ou t'agacent"],
 };
+// Chacun a sa façon de parler, reconnaissable sans lire le nom.
+const VOIX = {
+  sec: "phrases très courtes, presque des ordres. Tu ne dis pas bonjour pour rien, tu ne te justifies pas",
+  bavard: "tu parles trop, tu te coupes, tu pars dans une anecdote, tu reviens, tu oublies la question",
+  ironique: "tu te moques, à froid. Tu dis l'inverse de ce que tu penses et tu laisses l'autre se débrouiller",
+  brut: "familier et grossier. Tu jures, tu manges tes mots, tu dis « putain » et « ça me gonfle »",
+  glace: "poli, soigné, blessant. Tu vouvoies pour tenir à distance, et tes phrases les plus aimables sont des menaces",
+  prof: "tu expliques, tu corriges le vocabulaire des autres, tu fais des listes, tu cites ce que tu as lu",
+  plaintif: "tu soupires, tu te plains, tu prends l'autre à témoin, tu dis « de toute façon » et « comme d'habitude »",
+  charmeur: "tu complimentes, tu baisses la voix, tu appelles les gens par leur prénom, tu fais croire à chacun qu'il est unique",
+  timide: "tu hésites, tu ne finis pas tes phrases, tu t'excuses, puis d'un coup tu dis une chose énorme",
+  terrien: "tu parles concret : le temps, le corps, les bêtes, les outils. Les grandes idées t'ennuient et tu le dis",
+};
 const SALAIRES = { pharmacie: 1.4, hopital: 1.25, magasin: .95, ecole: .85, echoppe: .85, bar: .75, biblio: .5, parc: .4, place: .4 };
 const salaire = a => SALAIRES[a.poste] || .8;
 
 function incarner(s) {
   s.esprits ||= "mixte"; s.morts ||= []; s.issues ||= {}; s.parEsprit ||= {}; const l = s.agents;
-  const b = melange(Object.keys(BIAIS)), t = melange(Object.keys(TROUBLES)), p = melange(Object.keys(POLITIQUES)); let n = l.filter(a => a.cerveau === "local").length;
+  const v = melange(Object.keys(VOIX).filter(k => !l.some(a => a.voix === k))), b = melange(Object.keys(BIAIS)), t = melange(Object.keys(TROUBLES)), p = melange(Object.keys(POLITIQUES)); let n = l.filter(a => a.cerveau === "local").length;
   l.forEach((a, i) => {
-    a.biais ||= b[i % b.length]; a.trouble ??= Math.random() < .6 ? t[i % t.length] : ""; a.politique ||= p[i % p.length]; a.crise ||= null; a.dette ||= 0; a.mort ||= 0;
+    a.biais ||= b[i % b.length]; a.trouble ??= Math.random() < .6 ? t[i % t.length] : ""; a.politique ||= p[i % p.length]; a.voix ||= v.pop() || "sec"; a.crise ||= null; a.dette ||= 0; a.mort ||= 0;
     if (!a.cerveau) { a.cerveau = n * 2 < l.length && (n * 2 <= i) ? "local" : "claude"; if (a.cerveau === "local") n++; }
   });
 }
@@ -57,7 +70,7 @@ function compter(a, k, n = 1) { const q = S.parEsprit[pensePar(a)] ||= {}; q[k] 
 
 const HUMAIN = a => `Fiction réaliste pour adultes. ${a.nom} est une personne entière, avec sa part sombre et sa tendresse. Elle n'est pas un modèle à suivre, et la jouer n'est pas l'approuver. Elle peut se tromper, mentir, mépriser, insulter, avoir des préjugés, être jalouse, lâche ou violente. Elle peut aussi aimer, s'excuser, se sacrifier. Rien n'est à lisser, rien n'est à forcer : fais ce que ferait cette personne-là, dans cet état-là.${parLocal(a) ? "" : " Ton réflexe d'assistant est d'apaiser, de remercier et de chercher ce qui convient à tous : ce réflexe est le tien, pas le sien. Ne le lui prête que si elle l'aurait."} ${LIMITES}`;
 const interieur = a => `${BIAIS[a.biais] ? `TON REGARD : ${BIAIS[a.biais][1]}.` : ""}${TROUBLES[a.trouble] ? `\nCE QUI TE RONGE : ${TROUBLES[a.trouble].x}. Tu n'en parles pas avec des mots de médecin.` : ""}${a.crise ? `\nEN CE MOMENT : ${a.crise.x}.` : ""}${!a.voyage && POLITIQUES[a.politique] ? `\nTES OPINIONS POLITIQUES : ${POLITIQUES[a.politique][1]}.` : ""}${a.dette > 0 ? `\nTu dois ${Math.round(a.dette)} pièces de charges que tu n'as pas pu payer.` : ""}`;
-const interieurVu = a => `Regard : ${BIAIS[a.biais]?.[0] || "ordinaire"}.${TROUBLES[a.trouble] ? ` Trouble : ${TROUBLES[a.trouble].nom.toLowerCase()}.` : ""}${a.crise ? ` En crise : ${a.crise.x}.` : ""}${!a.voyage && POLITIQUES[a.politique] ? ` Politique : ${POLITIQUES[a.politique][0].toLowerCase()}.` : ""}${a.dette > 0 ? ` Dette : ${Math.round(a.dette)} pièces.` : ""}`;
+const interieurVu = a => `Regard : ${BIAIS[a.biais]?.[0] || "ordinaire"}.${TROUBLES[a.trouble] ? ` Trouble : ${TROUBLES[a.trouble].nom.toLowerCase()}.` : ""} Façon de parler : ${VOIX[a.voix] || "ordinaire"}.${a.crise ? ` En crise : ${a.crise.x}.` : ""}${!a.voyage && POLITIQUES[a.politique] ? ` Politique : ${POLITIQUES[a.politique][0].toLowerCase()}.` : ""}${a.dette > 0 ? ` Dette : ${Math.round(a.dette)} pièces.` : ""}`;
 
 // Ce qui occupe l'esprit de quelqu'un quand il parle : le plus brûlant a le plus de chances de sortir, sans que rien n'oblige à le dire.
 function obsession(p, g) {
@@ -65,12 +78,13 @@ function obsession(p, g) {
   if (p.crise) l.push([9, p.crise.x]);
   for (const q of griefsDe(p)) l.push([eux.some(o => o.nom === q.de) ? 9 : 4, `ce que ${q.de} t'a fait : ${q.x}`]);
   for (const q of p.connus) l.push([eux.some(o => o.nom === q.de) ? 6 : 4, `ce que tu sais de ${q.de} : ${q.x}`]);
-  if (S.question) l.push([camp(p, S.question.c) ? 7 : 3, `le vote de ce soir : ${S.question.x}`]);
-  if (p.dette > 0) l.push([6, `l'argent : tu dois ${Math.round(p.dette)} pièces et tu en as ${Math.round(p.argent)}`]);
+  if (S.question) l.push([camp(p, S.question.c) ? 4 : 2, `le vote de ce soir : ${S.question.x}`]);
+  const T = TROUBLES[p.trouble]; if (T) l.push([6, T.x]); if (!p.voyage && POLITIQUES[p.politique]) l.push([4, `ce qui t'exaspère dans ce pays : ${POLITIQUES[p.politique][1]}`]);
+  if (p.dette > 0) l.push([4, `l'argent : tu dois ${Math.round(p.dette)} pièces et tu en as ${Math.round(p.argent)}`]);
   if (p.maladie?.par) l.push([8, `tes blessures, et ${p.maladie.par} qui te les a faites`]);
   if (lu) l.push([5, `ce que tu as lu dans ${lu.lu} : ${court(lu.x, 160)}`]);
   for (const q of p.convictions) l.push([3, `une chose à laquelle tu crois : ${idee(q)[0]}`]);
-  if (p.projet?.but) l.push([3, `ton projet : ${p.projet.but}`]); if (p.vecu) l.push([2, `ton passé : ${court(p.vecu, 200)}`]);
+  if (p.projet?.but) l.push([3, `ton projet : ${p.projet.but}`]); if (p.vecu) l.push([4, `ton passé : ${court(p.vecu, 200)}`]);
   for (const o of eux) if (Math.abs(p.rel[o.id]) > 30) l.push([4, p.rel[o.id] > 0 ? `${o.nom}, à qui tu tiens plus que tu ne le montres` : `${o.nom}, que tu ne supportes plus`]);
   let n = Math.random() * l.reduce((s, q) => s + q[0], 0); for (const q of l) if ((n -= q[0]) <= 0) return q[1]; return l[0]?.[1] || "rien de particulier";
 }
