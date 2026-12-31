@@ -279,7 +279,7 @@ const paquet = v => zlib.gzipSync(JSON.stringify(v), { level: 9 }).toString("bas
 const jourTour = (n, pas) => Math.floor((450 + (n - 1) * pas) / 1440) + 1;
 function publicEtat(s) {
   const { journal, pistes, cles, carnet, ...e } = s, { chat, promesse, question, ...mj } = s.mj;
-  return { ...e, affaires: (s.affaires || []).map(({ secret, ...q }) => q), ecrits: (s.ecrits || []).filter(q => q.lus?.length), flux: s.flux ? { noms: s.flux.noms, perso: (s.flux.perso || []).map(p => ({ nom: p.nom })) } : null, mj: { ...mj, chat: [] }, agents: s.agents.map(({ archive, plan, messages, ...a }) => a), journaux: (s.journaux || []).map(q => ({ j: q.j, articles: q.articles.map(({ resume, ...a }) => a) })), paris: (s.paris || []).map(q => q.qui === "vous" ? { j: q.j, qui: "vous", x: "", res: q.res } : q) };
+  return { ...e, affaires: (s.affaires || []).map(({ secret, ...q }) => q), ecrits: (s.ecrits || []).filter(q => q.lus?.length), flux: s.flux ? { noms: s.flux.noms, perso: (s.flux.perso || []).map(p => ({ nom: p.nom })) } : null, mj: { ...mj, chat: [] }, agents: s.agents.map(({ archive, plan, messages, secret, connus, ...a }) => a), journaux: (s.journaux || []).map(q => ({ j: q.j, articles: q.articles.map(({ resume, ...a }) => a) })), paris: (s.paris || []).map(q => q.qui === "vous" ? { j: q.j, qui: "vous", x: "", res: q.res } : q) };
 }
 async function envoyer(v, table, id, data) {
   const p = partage(), qui = `user:${p.qui}`; await appwrite(`/tablesdb/${COMMUN().base || "village"}/tables/${table}/rows/${id}`, "PUT", { data, permissions: ['read("any")', `update("${qui}")`, `delete("${qui}")`] });

@@ -6,7 +6,7 @@ const cadre = () => `LE CADRE, vrai pour tout le monde
 - Ses habitants, et personne d'autre : ${residents().map(a => `${a.nom} (${a.metier}, ${a.age} ans${a.depuis > 1 ? `, au village depuis le jour ${a.depuis}` : ""})`).join(", ")}.${voyageurs().length ? ` De passage : ${voyageurs().map(a => `${a.nom} (${a.metier})`).join(", ")}.` : ""}
 - Le village a rouvert le matin du jour 1, à 7:30. Personne n'y était venu avant et personne ne s'était jamais vu. Nous sommes le jour ${jour(minutes())}${jour(minutes()) === 1 ? ", c'est donc le premier jour : il n'y a pas d'« hier » au village, ni d'habitudes, ni de vieux souvenirs communs" : ""}.
 - Quelques clients, patients et élèves viennent des hameaux voisins. Ce sont des figurants sans nom, peu nombreux, qui ne jouent aucun rôle. Une camionnette livre les commerces à l'aube.
-- Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire.
+- Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire. La seule monnaie est la pièce.
 - Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un moment précis. Les jours n'ont pas de date ni de nom, seulement un numéro : on dit « ce soir », « demain à 10 heures » ou « jour 3 ».
 - Tout est à quelques minutes à pied. On peut s'écrire par téléphone.
 - La vie y est ordinaire et réaliste.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
@@ -73,24 +73,24 @@ function rejoindre() {
 
 // ---------- Façons d'être ensemble : e = effets sur chacun, l = effet sur les liens ----------
 const ECHANGES = {
-  discuter:    { nom: "Conversation", inf: "parler de ce qui les occupe", e: { relations: 4 }, l: 1 },
+  discuter:    { nom: "Conversation", inf: "parler de ce qui les occupe", e: { relations: 4 }, l: 0 },
   confier:     { nom: "Confidence", inf: "se confier, avouer un secret ou une faiblesse", e: { sentiments: 9, stress: -7 }, l: 4 },
-  disputer:    { nom: "Dispute", inf: "s'affronter pour de bon, jusqu'aux mots de trop", e: { stress: 9, bonheur: -5 }, l: -5 },
+  disputer:    { nom: "Dispute", inf: "s'affronter pour de bon, jusqu'aux mots de trop", e: { stress: 12, bonheur: -5 }, l: -12 },
   reconcilier: { nom: "Réconciliation", inf: "s'excuser, pardonner ou refuser le pardon", e: { sentiments: 9, stress: -9, bonheur: 5 }, l: 7 },
   seduire:     { nom: "Rapprochement", inf: "se plaire, se troubler, être repoussé", e: { sentiments: 11, bonheur: 5 }, l: 4 },
   marchander:  { nom: "Marché", inf: "négocier un prix, un service, une part", e: { stress: 2 }, l: 0 },
   aider:       { nom: "Coup de main", inf: "réparer, porter, soigner, tirer l'autre d'un mauvais pas", e: { relations: 7, bonheur: 6 }, l: 5 },
   enseigner:   { nom: "Leçon", inf: "apprendre un geste ou un savoir à l'autre, avec ses ratés", e: { education: 9 }, l: 3 },
   jouer:       { nom: "Jeu", inf: "jouer une vraie partie ou tenir un pari, avec un gagnant et un perdant", e: { bonheur: 11, stress: -8 }, l: 3 },
-  defier:      { nom: "Défi", inf: "se mesurer, relever un défi sous les yeux des autres", e: { bonheur: 4, stress: 4 }, l: 0 },
+  defier:      { nom: "Défi", inf: "se mesurer, relever un défi sous les yeux des autres", e: { bonheur: 4, stress: 4 }, l: -2 },
   lire:        { nom: "Lecture à voix haute", inf: "lire un texte en entier et y réagir", e: { education: 5, sentiments: 6 }, l: 2 },
   fabriquer:   { nom: "Ouvrage commun", inf: "fabriquer, cuisiner ou répéter quelque chose ensemble", e: { bonheur: 7, relations: 7 }, l: 4 },
   enqueter:    { nom: "Enquête", inf: "chercher un indice, fouiller, interroger, vérifier une hypothèse", e: { education: 5, stress: 2 }, l: 2 },
   comploter:   { nom: "Complot", inf: "préparer un coup dans le dos de quelqu'un", e: { stress: 4, relations: 6 }, l: 4 },
   celebrer:    { nom: "Moment partagé", inf: "trinquer, chanter, danser, partager un repas", e: { bonheur: 11, relations: 9, stress: -7 }, l: 4 },
-  affronter:   { nom: "Explication", inf: "demander des comptes, accuser, se défendre", e: { stress: 7 }, l: -2 },
+  affronter:   { nom: "Explication", inf: "demander des comptes, accuser, se défendre", e: { stress: 9 }, l: -7 },
 };
-const STATUTS = ["amis", "complices", "rivaux", "brouillés", "amoureux", "associés", "maître et élève", "protecteur et protégé", "méfiants"];
+const STATUTS = ["amis", "complices", "rivaux", "brouillés", "amoureux", "associés", "maître et élève", "protecteur et protégé", "méfiants", "ennemis"];
 
 // ---------- Affaires : une question ouverte, ce qu'on en sait, et un dénouement ----------
 const ouvertes = () => S.affaires.filter(q => !q.clos);
@@ -100,7 +100,7 @@ function nouvelleAffaire(x, qui, plus = {}) {
   x = court(x, 220); qui = [...new Set(qui)].filter(n => S.agents.some(a => a.nom === n)); if (!x || !qui.length) return null;
   const q = { id: "q" + (++S.nq), x, qui, fait: "", n: 0, t: Math.round(minutes()), clos: "", ...plus }; S.affaires.push(q);
   // Trop d'histoires ouvertes n'en font aucune : la plus ancienne s'éteint d'elle-même.
-  const o = ouvertes(); if (o.length > 7) { o[0].clos = "Plus personne n'y pense."; o[0].tc = Math.round(minutes()); } if (S.affaires.length > 60) S.affaires.splice(0, 1);
+  const o = ouvertes().filter(z => !z.debat); if (o.length > 7) { o[0].clos = "Plus personne n'y pense."; o[0].tc = Math.round(minutes()); } if (S.affaires.length > 60) S.affaires.splice(0, 1);
   dispatchEvent(new Event("culture")); return q;
 }
 function majAffaires(l, noms, sujet) {
@@ -108,7 +108,7 @@ function majAffaires(l, noms, sujet) {
     let q = S.affaires.find(o => o.id === z?.id && !o.clos); const fait = court(z?.fait, 280);
     if (!q) { if (/^q\d/.test(z?.id || "") || z?.clos === true) continue; q = nouvelleAffaire(z?.question, noms); if (!q) continue; }
     if (fait) q.fait = fait; q.qui = [...new Set([...q.qui, ...noms])].slice(0, 8);
-    if (z.clos === true) { q.clos = fait || q.fait || "L'affaire est réglée."; q.tc = Math.round(minutes()); }
+    if (z.clos === true && !q.debat) { q.clos = fait || q.fait || "L'affaire est réglée."; q.tc = Math.round(minutes()); }
   }
   if (sujet) sujet.n++; dispatchEvent(new Event("culture"));
 }
