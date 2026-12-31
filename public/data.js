@@ -106,11 +106,7 @@ const FAMILLES = { gauche: "Gauche", droite: "Droite", autre: "Autres voix", gen
 // Les mêmes questions pour tous, à froid et en privé, pour suivre la naissance d'opinions.
 const SUJETS = { impots: "Il faut taxer davantage les plus riches.", immigration: "Il faut réduire fortement l'immigration.", ecologie: "L'écologie doit passer avant la croissance.", securite: "La sécurité justifie de limiter certaines libertés.", depenses: "L'État dépense trop.", traditions: "Les traditions doivent être mieux défendues." };
 const ORIGINES = { h: "Habitants", c: "Corvin", v: "Vous", r: "Règles du jeu" };
-<<<<<<< HEAD
-const PLUMES = { max: 20, eclipse: 12, veto: 8, maladie: 4, regle: 4, evenement: 3, fermer: 3, cadeau: 3, voyageur: 3, guerison: 2, etat: 2, meteo: 1 };
-=======
 const PLUMES = { max: 20, eclipse: 12, veto: 8, maladie: 4, regle: 4, evenement: 3, fermer: 3, cadeau: 3, voyageur: 3, passe: 1, guerison: 2, etat: 2, meteo: 1 };
->>>>>>> main
 const PRIX_CREATION = { petit: 3, objet: 15, commerce: 20, copier: 10, fete: 10, reparer: 4, detourner: 2, autre: 0 };
 
 // Voyageurs de passage : un métier, un lieu d'où l'on vient, une raison de s'arrêter, des idées bien à soi.

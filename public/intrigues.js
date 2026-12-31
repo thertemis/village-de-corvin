@@ -6,11 +6,7 @@ const cadre = () => `LE CADRE, vrai pour tout le monde
 - Ses habitants, et personne d'autre : ${residents().map(a => `${a.nom} (${a.metier}, ${a.age} ans${a.depuis > 1 ? `, au village depuis le jour ${a.depuis}` : ""})`).join(", ")}.${voyageurs().length ? ` De passage : ${voyageurs().map(a => `${a.nom} (${a.metier})`).join(", ")}.` : ""}
 - Le village a rouvert le matin du jour 1, à 7:30. Personne n'y était venu avant et personne ne s'était jamais vu. Nous sommes le jour ${jour(minutes())}${jour(minutes()) === 1 ? ", c'est donc le premier jour : il n'y a pas d'« hier » au village, ni d'habitudes, ni de vieux souvenirs communs" : ""}.
 - Quelques clients, patients et élèves viennent des hameaux voisins. Ce sont des figurants sans nom, peu nombreux, qui ne jouent aucun rôle. Une camionnette livre les commerces à l'aube.
-<<<<<<< HEAD
-- Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire.
-=======
 - Les habitants se débrouillent entre eux : pas de mairie à qui écrire ni d'autorisation à attendre. Une règle commune se vote. Le seul grand terrain libre est le Grand Pré, et tout le monde n'a pas la même idée de ce qu'il faut en faire. La seule monnaie est la pièce.
->>>>>>> main
 - Les choses se font aujourd'hui, demain ou dans les trois jours, jamais dans plusieurs semaines. On fixe toujours un moment précis. Les jours n'ont pas de date ni de nom, seulement un numéro : on dit « ce soir », « demain à 10 heures » ou « jour 3 ».
 - Tout est à quelques minutes à pied. On peut s'écrire par téléphone.
 - La vie y est ordinaire et réaliste.${S.mj.eclipse ? " Seule étrangeté : il arrive que le soleil s'éteigne en plein jour, et que la ville ait changé quand il revient." : ""}`;
@@ -27,12 +23,9 @@ const TROISIEME = { "écris": "écrit", rejoins: "rejoint", vais: "va", prends: 
 const net = (t, a) => { let x = court(t, 140).replace(/[.\s]+$/, ""); if (a && x.toLowerCase().startsWith(a.nom.toLowerCase() + " ")) x = x.slice(a.nom.length + 1);   x = x.replace(/^(il|elle)\s+/i, "");
   // Le modèle écrit parfois « écris » ou « mon » dans une phrase à la 3e personne.
   x = x.replace(/^(\S+)/, m => TROISIEME[m.toLowerCase()] || m).replace(/(^|\s)(me|mon|ma|mes)(?=\s)/g, (m, e, k) => e + { me: "se", mon: "son", ma: "sa", mes: "ses" }[k]).replace(/(^|\s)m'(?=\S)/g, "$1s'");
-<<<<<<< HEAD
-=======
   if (/^rendez-vous/i.test(x)) x = "a " + x;
   // Une phrase dont le sujet est quelqu'un d'autre ne dit pas ce que fait cette personne.
   if (a && S.agents.some(o => o !== a && x.toLowerCase().startsWith(o.nom.toLowerCase() + " "))) return "";
->>>>>>> main
   return x && x[0].toLowerCase() + x.slice(1); };
 const faitQuoi = a => net(a.detail, a) || (a.acte === "voir" ? `va voir ${S.agents[a.cible]?.nom || "quelqu'un"}` : a.acte === "visite" ? `rend visite à ${logent(a.lieu).map(o => o.nom).join(" et ") || "un voisin"}` : acteDe(a).nom);
 

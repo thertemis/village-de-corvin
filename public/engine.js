@@ -21,11 +21,7 @@ function completer(s) {
   s.mj.plumes ??= 12; s.mj.dort ||= 0; s.mj.faveurs ||= 0; s.mj.dernier ??= -99; s.mj.question ||= "";
   const libres = melange(INTERETS.filter(x => !s.agents.some(a => a.interet === x)));
   for (const a of s.agents) { a.plan ||= []; a.planJ ||= 0; a.etape ??= -1; a.reve_ ||= ""; a.sait ||= []; a.abonne ||= ""; a.archive ||= a.souvenirs.slice(); a.interet ||= libres.pop() || INTERETS[0]; a.refl ||= { j: 0, n: 0 }; a.oeuvreJ ||= 0; a.creeJ ||= 0; a.lectures ||= []; a.depuis ||= 1; a.imprevu ||= ""; a.vif ||= 0; a.occ ||= []; a.rdv ||= null; a.projet ||= null; a.cible ??= null; a.garde ||= 0; }
-<<<<<<< HEAD
-  return s;
-=======
   armer(s); return s;
->>>>>>> main
 }
 const jourDe = s => Math.floor(s.base / 1440) + 1;
 const dire_ = v => MOTS[v] || v;
