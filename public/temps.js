@@ -35,13 +35,13 @@ const Temps = {
   // Durée d'une réplique en minutes de village : la conversation tient dans son tour.
   pasDe: e => Math.max(.02, Math.min(1.6, 14 / e.d.length, (450 + e.tr * S.pas - .2 - Temps.debut(e)) / e.d.length)),
   // Pendant une conversation, le temps ralentit assez pour que chaque réplique se lise.
-  allure(t) { let v = .5; for (const e of Temps.entrees(t - 30, t)) if (e.d) { const p = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / p); if (i >= 0 && i < e.d.length) v = Math.min(v, p / Math.max(2.2, e.d[i].x.length * .055)); } return v; },
+  allure(t) { let v = .5; for (const e of Temps.entrees(t - 30, t + 4)) if (e.d) { const p = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / p); if (i >= 0 && i < e.d.length) v = Math.min(v, p / Math.max(2.2, e.d[i].x.length * .055)); } return v; },
   // Ce qui se dit ou se pense à la minute t.
   paroles(t) {
     const dit = Temps.film?.dit; if (Temps.film) return dit ? [{ qui: dit.a, x: dit.x, k: "parole" }] : [];
-    const out = []; for (const e of Temps.entrees(t - 30, t)) {
+    const out = []; for (const e of Temps.entrees(t - 30, t + 4)) {
       if (e.d) { const pas = Temps.pasDe(e), i = Math.floor((t - Temps.debut(e)) / pas); if (i >= 0 && i < e.d.length) out.push({ qui: +e.d[i].a, x: e.d[i].x, k: "parole" }); }
-      else if (e.k === "pensee" && t - e.t < 2.2) out.push({ qui: e.a[0], x: e.x, k: "pensee" });
+      else if (e.k === "pensee" && t >= e.t && t - e.t < 2.2) out.push({ qui: e.a[0], x: e.x, k: "pensee" });
     } return out.filter((p, i) => p.k === "parole" || !out.some(q => q !== p && q.k === "parole" && q.qui === p.qui));
   },
 };
