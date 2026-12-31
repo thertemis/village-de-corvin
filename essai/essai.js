@@ -6,9 +6,10 @@ s.stdout.on("data", d => process.stdout.write(d)); s.stderr.on("data", d => proc
 const api = async (c, v) => { const r = await fetch(`http://127.0.0.1:${P}/api/${c}`, { method: v ? "POST" : "GET", headers: { "x-village": "1", "content-type": "application/json" }, body: v && JSON.stringify(v) }); return r.json(); };
 (async () => {
   await new Promise(r => setTimeout(r, 4000));
-  for (const k of ["matin", "imprevu", "maitre", "entretien", "heure"]) {
+  for (const k of ["heure", "heure", "heure"]) {
     const t = Date.now(), r = await api("penser", { prompt: fs.readFileSync(path.join(__dirname, k + ".txt"), "utf8"), modele: "sonnet" });
     console.log("\n==", k, Date.now() - t, "ms\n" + JSON.stringify(r).slice(0, 1800));
   }
+  try { console.log("ILLISIBLE", fs.readFileSync(path.join(D, "derniere-reponse-illisible.txt"), "utf8")); } catch { console.log("aucune illisible"); }
   console.log("\nCONSO", fs.readFileSync(path.join(D, "conso.json"), "utf8"));
 })().catch(e => console.log("ECHEC", e)).finally(() => { s.kill(); process.exit(); });
