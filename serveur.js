@@ -35,15 +35,48 @@ let options = null;
 if (CLAUDE) options = spawnSync(cite(CLAUDE), ["--help"], { encoding: "utf8", shell: SHELL, env: ENV, cwd: VIDE, windowsHide: true, timeout: 30000 }).stdout || "";
 
 function arguments_(modele, effort) {
-  const a = ["-p", "--output-format", "stream-json", "--verbose", "--model", modele, "--tools", "", "--system-prompt", "Tu incarnes des personnages de fiction dans une simulation de village. Tu suis le message et tu reponds seulement par l'objet JSON demande."];
+  const a = ["-p", "--output-format", "stream-json", "--verbose", "--model", modele, "--tools", "", "--system-prompt", "Tu incarnes des personnages de fiction dans une simulation de village. Tu suis le message et tu reponds seulement par l'objet JSON demande. Ce JSON est strictement valide : dans les textes, cite avec des guillemets francais, jamais avec des guillemets droits."];
   for (const f of ["--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) if (options.includes(f)) a.push(f);
   if (options.includes("--effort ")) a.push("--effort", effort);
   return a;
 }
 const erreur = (code, message) => Object.assign(new Error(message), { code });
 function lireJson(t) {
-  const i = t.indexOf("{"), j = t.lastIndexOf("}");
-  try { return JSON.parse(t.slice(i, j + 1)); } catch { throw erreur("invalid_json", "La réponse n'était pas lisible."); }
+  const i = t.indexOf("{"), brut = i < 0 ? "" : t.slice(i);
+  try { return JSON.parse(brut.slice(0, brut.lastIndexOf("}") + 1)); } catch {}
+  try { return JSON.parse(reparer(brut)); } catch {}
+  // Gardé sur cet ordinateur seulement, pour comprendre une réponse illisible.
+  try { fs.writeFileSync(path.join(DONNEES, "derniere-reponse-illisible.txt"), t); } catch {}
+  console.log("  Une réponse était illisible. Elle est gardée dans donnees/derniere-reponse-illisible.txt.");
+  throw erreur("invalid_json", "La réponse n'était pas lisible.");
+}
+// Corrige les fautes courantes : guillemets droits ou retours à la ligne dans un texte, virgule en trop, +1, 05, commentaire, crochet oublié.
+function reparer(t) {
+  let r = "", txt = false; const pile = [];
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (txt) {
+      if (c === "\\") { r += /["\\/bfnrtu]/.test(t[i + 1] || "") ? c + t[++i] : "\\\\"; continue; }
+      if (c === "\n" || c === "\r" || c === "\t") { r += " "; continue; }
+      if (c !== '"') { r += c; continue; }
+      const suite = t.slice(i + 1);
+      if (/^\s*(:|[}\]]|$|,\s*(["{[}\]\d+-]|true|false|null))/.test(suite)) { txt = false; r += c; } else r += '\\"';
+      continue;
+    }
+    if (c === '"') { txt = true; r += c; }
+    else if (c === "{" || c === "[") { pile.push(c === "{" ? "}" : "]"); r += c; }
+    else if (c === "}" || c === "]") {
+      if (!pile.includes(c)) continue;
+      r = r.replace(/,\s*$/, ""); let f; do { f = pile.pop(); r += f; } while (f !== c);
+      if (!pile.length) return r;
+    }
+    else if (c === "/" && t[i + 1] === "/") { while (i + 1 < t.length && t[i + 1] !== "\n") i++; }
+    else if (/[+\-\d]/.test(c)) { const n = /^[+-]?[\d.]+(e[+-]?\d+)?/i.exec(t.slice(i)); if (n) { i += n[0].length - 1; r += Number.isFinite(+n[0]) ? +n[0] : 0; } }
+    else r += c;
+  }
+  if (txt) r += '"'; r = r.replace(/,\s*$/, "").replace(/:\s*$/, ":null");
+  while (pile.length) r += pile.pop();
+  return r;
 }
 function penser(prompt, modele, effort) {
   return new Promise((ok, ko) => {
